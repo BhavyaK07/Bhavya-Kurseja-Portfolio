@@ -1,5 +1,5 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react';
-import { FaEnvelope, FaGithub, FaLinkedin, FaTrophy } from 'react-icons/fa';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { FaChevronLeft, FaChevronRight, FaEnvelope, FaGithub, FaLinkedin, FaPlay, FaTrophy } from 'react-icons/fa';
 import { SiDevpost } from 'react-icons/si';
 import { Project, projects } from '../data/projects';
 import { EMAIL, NEXT_COOP_TERM } from '../data/profile';
@@ -7,6 +7,7 @@ import SystemDiagram from './SystemDiagram';
 import brickeyeLogo from '../assets/logos/brickeye.png';
 import watonomousLogo from '../assets/logos/watonomous.jpg';
 import virtekLogo from '../assets/logos/virtek.png';
+import watonomousHumanoid from '../assets/experience/watonomousHumanoid.jpg';
 
 // The 3D viewer is only needed on project pages that have a model.
 const ModelViewer = lazy(() => import('./ModelViewer'));
@@ -114,7 +115,28 @@ const SectionHeading: React.FC<{ id?: string; as?: 'h1' | 'h2'; children: React.
   </div>
 );
 
-const experiences = [
+interface ExperienceMedia {
+  type?: 'image' | 'video';
+  src: string;
+  alt: string;
+  /** Still frame shown before a video plays. */
+  poster?: string;
+}
+
+interface Experience {
+  role: string;
+  org: string;
+  logo: string;
+  date: string;
+  location: string;
+  focus: string;
+  tags: string[];
+  bullets: string[];
+  /** Photos shown as thumbnails under the bullets; click opens full size. */
+  media?: ExperienceMedia[];
+}
+
+const experiences: Experience[] = [
   {
     role: 'Product Hardware Engineer',
     org: 'Brickeye',
@@ -122,10 +144,11 @@ const experiences = [
     date: 'Sept 2026 - Dec 2026',
     location: 'North York, ON',
     focus: 'IoT Hardware / Firmware',
-    tags: ['SolidWorks', 'KiCAD', 'PCB Design', 'Firmware', 'LoRaWAN', 'ThingsBoard'],
+    tags: ['LoRaWAN', 'ChirpStack', 'ThingsBoard', 'IoT Telemetry', 'KiCAD', 'PCB Design', 'C++', 'ARM Cortex-M0'],
     bullets: [
-      'Developing and validating IoT sensor systems through mechanical prototyping, electrical schematics, PCB design, firmware development, and sensor characterization using SolidWorks and KiCAD.',
-      'Built a proof-of-concept sensor-monitoring system ingesting live telemetry from LoRaWAN sensors and gateways (ChirpStack to ThingsBoard) across 3 modeled buildings and 170 suites.'
+      'Own an end-to-end LoRaWAN monitoring platform, from sensor to gateway to live 3D dashboard, tracking real-time telemetry from 100+ sensors across active construction sites and residential homes at a 100% packet delivery ratio (PDR).',
+      'Designed a prototype temperature/humidity sensor PCB in KiCAD and wrote C++ firmware for its ARM Cortex-M0 data logger.',
+      'Characterized sensor response to water exposure, testing detection behaviour to validate performance for leak monitoring.'
     ]
   },
   {
@@ -140,6 +163,15 @@ const experiences = [
       'Built a wearable 6-DOF leader arm and developed firmware to read joint angles from STS3215 serial-bus servos over half-duplex UART, collecting data to train a humanoid in Isaac Sim.',
       'Leading VSLAM development using RTAB-Map, an Intel RealSense D435i, and ROS2 for RGB-D localization and 3D mapping, and developing IMU fusion on a GTSAM factor-graph backend.',
       'Developed embedded firmware on STM32 microcontrollers, implementing HAL-based USART communication in C/C++ for reliable inter-device data exchange and robotic subsystem coordination.'
+    ],
+    media: [
+      {
+        type: 'video',
+        src: '/videos/watonomous-vslam.mp4',
+        poster: '/videos/watonomous-vslam-poster.jpg',
+        alt: 'VSLAM demo: tracked visual features and the RGB-D point-cloud map built as the camera moves (1.5x speed)'
+      },
+      { src: watonomousHumanoid, alt: 'WATonomous humanoid robot standing on its support gantry in the team workshop' }
     ]
   },
   {
@@ -233,9 +265,93 @@ const ProjectImage: React.FC<{ project: Project; src?: string; lazy?: boolean; c
   );
 };
 
+const canHover = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+const CaptionTrack: React.FC<{ project: Project }> = ({ project }) =>
+  project.captionsUrl ? <track kind="captions" src={project.captionsUrl} srcLang="en" label="English" default /> : null;
+
+/**
+ * Card image that plays the project's demo clip while the card is hovered (mouse only).
+ * The video isn't downloaded until the first hover.
+ */
+const ProjectPreview: React.FC<{ project: Project; playing: boolean; lazy?: boolean; className?: string }> = ({
+  project,
+  playing,
+  lazy = false,
+  className = ''
+}) => {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    if (!project.videoUrl) return;
+    if (playing && !loaded) {
+      setLoaded(true);
+      return;
+    }
+    const video = videoRef.current;
+    if (!video) return;
+    if (playing) {
+      video.currentTime = 0;
+      video.play().catch(() => {});
+    } else {
+      video.pause();
+      setVisible(false);
+    }
+  }, [playing, loaded, project.videoUrl]);
+
+  return (
+    <div className={`relative overflow-hidden ${className}`}>
+      <ProjectImage project={project} lazy={lazy} className="absolute inset-0" />
+      {project.videoUrl && loaded && (
+        <video
+          ref={videoRef}
+          src={project.videoUrl}
+          muted
+          loop
+          playsInline
+          onPlaying={() => setVisible(true)}
+          className={`absolute inset-0 h-full w-full object-cover bg-black transition-opacity duration-300 ${
+            visible ? 'opacity-100' : 'opacity-0'
+          }`}
+        >
+          <CaptionTrack project={project} />
+        </video>
+      )}
+      {project.videoUrl && (
+        <span
+          className={`absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-black/70 px-2.5 py-1 text-xs font-medium text-white transition-opacity duration-300 ${
+            visible ? 'opacity-0' : 'opacity-100'
+          }`}
+        >
+          <FaPlay className="h-2.5 w-2.5" aria-hidden="true" />
+          Video
+        </span>
+      )}
+    </div>
+  );
+};
+
 const ProjectsList: React.FC<ProjectsListProps> = ({ mode = 'default', projectSlug }) => {
   const isWide = useIsWide();
   const [mediaTab, setMediaTab] = useState<number | 'model'>(0);
+  const [hoveredSlug, setHoveredSlug] = useState<string | null>(null);
+  const [lightbox, setLightbox] = useState<ExperienceMedia | null>(null);
+
+  useEffect(() => {
+    if (!lightbox) return;
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setLightbox(null);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [lightbox]);
+  const hoverHandlers = (project: Project) =>
+    project.videoUrl
+      ? {
+          onMouseEnter: () => canHover() && setHoveredSlug(project.slug),
+          onMouseLeave: () => setHoveredSlug((slug) => (slug === project.slug ? null : slug))
+        }
+      : {};
 
   const selectedProject = projects.find((project) => project.slug === projectSlug) ?? null;
 
@@ -285,6 +401,7 @@ const ProjectsList: React.FC<ProjectsListProps> = ({ mode = 'default', projectSl
         <article
           key={project.id}
           className="card card-hover overflow-hidden"
+          {...hoverHandlers(project)}
         >
           <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
             <a
@@ -293,8 +410,9 @@ const ProjectsList: React.FC<ProjectsListProps> = ({ mode = 'default', projectSl
               aria-hidden="true"
               className={`block cursor-target ${index % 2 === 1 ? 'lg:order-2' : ''}`}
             >
-              <ProjectImage
+              <ProjectPreview
                 project={project}
+                playing={hoveredSlug === project.slug}
                 lazy={index > 0}
                 className="aspect-[4/3] lg:aspect-auto lg:h-full lg:min-h-[340px]"
               />
@@ -361,9 +479,15 @@ const ProjectsList: React.FC<ProjectsListProps> = ({ mode = 'default', projectSl
           key={project.id}
           id={cardId(project)}
           className="card card-hover flex flex-col overflow-hidden"
+          {...hoverHandlers(project)}
         >
           <a href={projectHref(project)} className="block cursor-target overflow-hidden" tabIndex={-1} aria-hidden="true">
-            <ProjectImage project={project} lazy className="aspect-[16/10]" />
+            <ProjectPreview
+              project={project}
+              playing={hoveredSlug === project.slug}
+              lazy
+              className="aspect-[16/10]"
+            />
           </a>
           <div className="p-6 flex flex-1 flex-col">
             {project.award && (
@@ -388,12 +512,19 @@ const ProjectsList: React.FC<ProjectsListProps> = ({ mode = 'default', projectSl
 
   const renderProjectDetail = (project: Project) => {
     const images = project.images && project.images.length > 0 ? project.images : [project.image];
-    const tabs: { key: number | 'model'; label: string }[] = [
-      ...images.map((_, index) => ({ key: index, label: images.length > 1 ? `Photo ${index + 1}` : 'Photo' })),
-      ...(project.videoUrl ? [{ key: images.length, label: 'Video' }] : []),
-      ...(project.model ? [{ key: 'model' as const, label: '3D Model' }] : [])
-    ];
-    const isVideo = project.videoUrl && mediaTab === images.length;
+    // Photos then the video, browsed with arrows; the 3D model stays a separate tab.
+    const slideCount = images.length + (project.videoUrl ? 1 : 0);
+    const slide = typeof mediaTab === 'number' ? mediaTab : 0;
+    const isVideo = Boolean(project.videoUrl) && mediaTab === images.length;
+    const goTo = (index: number) => setMediaTab((index + slideCount) % slideCount);
+    const tabs: { key: number | 'model'; label: string }[] = project.model
+      ? [
+          { key: 0, label: project.videoUrl ? 'Photos & Video' : 'Photos' },
+          { key: 'model', label: '3D Model' }
+        ]
+      : [];
+    const arrowClass =
+      'absolute top-1/2 -translate-y-1/2 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80 transition-colors duration-150 cursor-target';
 
     const position = projects.findIndex((p) => p.slug === project.slug);
     const previous = projects[(position - 1 + projects.length) % projects.length];
@@ -402,7 +533,7 @@ const ProjectsList: React.FC<ProjectsListProps> = ({ mode = 'default', projectSl
     return (
       <>
         <article className="card rounded-2xl overflow-hidden">
-          <div className="bg-dark-bg">
+          <div className="relative bg-dark-bg">
             {mediaTab === 'model' && project.model ? (
               <Suspense fallback={<div className="h-72 lg:h-[420px]" />}>
                 <ModelViewer
@@ -414,31 +545,76 @@ const ProjectsList: React.FC<ProjectsListProps> = ({ mode = 'default', projectSl
                 />
               </Suspense>
             ) : isVideo ? (
-              <video src={project.videoUrl} controls playsInline className="w-full max-h-[520px] bg-black" />
+              <video
+                key={project.videoUrl}
+                src={project.videoUrl}
+                autoPlay
+                muted
+                loop
+                controls
+                playsInline
+                className="block h-72 lg:h-[420px] w-full object-contain bg-black"
+              >
+                <CaptionTrack project={project} />
+              </video>
             ) : (
-              <ProjectImage
-                project={project}
-                src={images[typeof mediaTab === 'number' ? mediaTab : 0] ?? project.image}
-                className="h-72 lg:h-[420px]"
-              />
+              <ProjectImage project={project} src={images[slide] ?? project.image} className="h-72 lg:h-[420px]" />
+            )}
+
+            {mediaTab !== 'model' && slideCount > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => goTo(slide - 1)}
+                  className={`${arrowClass} left-3`}
+                  aria-label="Previous photo or video"
+                >
+                  <FaChevronLeft className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => goTo(slide + 1)}
+                  className={`${arrowClass} right-3`}
+                  aria-label="Next photo or video"
+                >
+                  <FaChevronRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 flex gap-2">
+                  {Array.from({ length: slideCount }, (_, index) => (
+                    <button
+                      key={index}
+                      type="button"
+                      onClick={() => goTo(index)}
+                      aria-label={project.videoUrl && index === images.length ? 'Show video' : `Show photo ${index + 1}`}
+                      aria-current={slide === index}
+                      className={`h-2 rounded-full transition-all duration-150 cursor-target ${
+                        slide === index ? 'w-5 bg-white' : 'w-2 bg-white/50 hover:bg-white/80'
+                      }`}
+                    />
+                  ))}
+                </div>
+              </>
             )}
           </div>
 
           {tabs.length > 1 && (
             <div className="px-6 pt-4 flex flex-wrap gap-2" role="tablist" aria-label="Project media">
-              {tabs.map((tab) => (
-                <button
-                  key={String(tab.key)}
-                  role="tab"
-                  aria-selected={mediaTab === tab.key}
-                  onClick={() => setMediaTab(tab.key)}
-                  className={`rounded-lg px-3.5 py-2 text-sm font-medium transition-colors duration-150 cursor-target ${
-                    mediaTab === tab.key ? 'bg-dark-elevated text-ink' : 'text-muted hover:text-ink'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
+              {tabs.map((tab) => {
+                const selected = (tab.key === 'model') === (mediaTab === 'model');
+                return (
+                  <button
+                    key={String(tab.key)}
+                    role="tab"
+                    aria-selected={selected}
+                    onClick={() => setMediaTab(tab.key)}
+                    className={`rounded-lg px-3.5 py-2 text-sm font-medium transition-colors duration-150 cursor-target ${
+                      selected ? 'bg-dark-elevated text-ink' : 'text-muted hover:text-ink'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
             </div>
           )}
 
@@ -613,11 +789,87 @@ const ProjectsList: React.FC<ProjectsListProps> = ({ mode = 'default', projectSl
 
                 <TagList tags={experience.tags} className="mb-5" />
                 <BulletList items={experience.bullets} />
+
+                {experience.media && experience.media.length > 0 && (
+                  <div className="mt-6 flex flex-wrap gap-3">
+                    {experience.media.map((item) => (
+                      <button
+                        key={item.src}
+                        type="button"
+                        onClick={() => setLightbox(item)}
+                        className="group block overflow-hidden rounded-lg border border-dark-border bg-black cursor-target"
+                        aria-label={`Enlarge ${item.type === 'video' ? 'video' : 'photo'}: ${item.alt}`}
+                      >
+                        {item.type === 'video' ? (
+                          <span className="relative block">
+                            <video
+                              src={item.src}
+                              poster={item.poster}
+                              muted
+                              loop
+                              playsInline
+                              preload="none"
+                              onMouseEnter={(event) => canHover() && event.currentTarget.play().catch(() => {})}
+                              onMouseLeave={(event) => event.currentTarget.pause()}
+                              className="block h-40 lg:h-48 w-auto"
+                            />
+                            <span className="absolute bottom-2 left-2 inline-flex items-center gap-1.5 rounded-full bg-black/70 px-2.5 py-1 text-xs font-medium text-white">
+                              <FaPlay className="h-2.5 w-2.5" aria-hidden="true" />
+                              Video
+                            </span>
+                          </span>
+                        ) : (
+                          <img
+                            src={item.src}
+                            alt={item.alt}
+                            loading="lazy"
+                            decoding="async"
+                            className="h-40 lg:h-48 w-auto object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                          />
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             </article>
           ))}
         </div>
       </div>
+
+      {lightbox && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={lightbox.alt}
+          onClick={() => setLightbox(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 cursor-zoom-out"
+        >
+          {lightbox.type === 'video' ? (
+            <video
+              src={lightbox.src}
+              poster={lightbox.poster}
+              autoPlay
+              muted
+              loop
+              controls
+              playsInline
+              onClick={(event) => event.stopPropagation()}
+              className="max-h-[90vh] max-w-full rounded-lg bg-black cursor-auto"
+            />
+          ) : (
+            <img src={lightbox.src} alt={lightbox.alt} className="max-h-[90vh] max-w-full rounded-lg object-contain" />
+          )}
+          <button
+            type="button"
+            onClick={() => setLightbox(null)}
+            className="absolute top-4 right-4 flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-xl text-white hover:bg-black/80 cursor-target"
+            aria-label="Close photo"
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       <SectionHeading id="skills" className="mt-24">Skills</SectionHeading>
 

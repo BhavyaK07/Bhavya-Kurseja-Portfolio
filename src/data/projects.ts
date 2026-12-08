@@ -27,7 +27,10 @@ export interface Project {
    * Keep it under ~5 MB.
    */
   model?: { url: string; format: 'stl' | 'glb'; color?: string; caption?: string };
+  /** Muted demo clip: plays on card hover and as the last slide on the project page. Put it in public/videos/. */
   videoUrl?: string;
+  /** WebVTT captions for videoUrl, shown by default. */
+  captionsUrl?: string;
   technologies: string[];
   buttons?: {
     text: string;
@@ -57,7 +60,9 @@ export const projects: Project[] = [
       "Integrated a 5-DOF robotic arm that autonomously removes flagged parts from the assembly line in under 3 seconds, eliminating manual handling and logging every defect with full traceability."
     ],
     image: taqaVisionImage,
-    award: '1st Place, Safety - Toyota Innovation Challenge',
+    videoUrl: '/videos/taqa-vision.mp4',
+    captionsUrl: '/videos/taqa-vision.vtt',
+    award: 'Award Winning - Toyota Innovation Challenge',
     pipeline: [
       { label: 'Wake word', detail: 'OpenWakeWord' },
       { label: 'Speech to text', detail: 'Whisper STT' },

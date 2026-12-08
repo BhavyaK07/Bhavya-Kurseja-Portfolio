@@ -60,3 +60,11 @@
     @apply text-accent underline-offset-4 hover:underline;
   }
 }
+
+/* Captions on project demo videos */
+video::cue {
+  background: rgba(0, 0, 0, 0.75);
+  color: #ffffff;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
