@@ -62,7 +62,7 @@ export const projects: Project[] = [
     image: taqaVisionImage,
     videoUrl: '/videos/taqa-vision.mp4',
     captionsUrl: '/videos/taqa-vision.vtt',
-    award: '1st Place, Safety - Toyota Innovation Challenge',
+    award: 'Award Winning - Toyota Innovation Challenge',
     pipeline: [
       { label: 'Wake word', detail: 'OpenWakeWord' },
       { label: 'Speech to text', detail: 'Whisper STT' },

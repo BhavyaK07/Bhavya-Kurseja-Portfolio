@@ -7,6 +7,7 @@ import SystemDiagram from './SystemDiagram';
 import brickeyeLogo from '../assets/logos/brickeye.png';
 import watonomousLogo from '../assets/logos/watonomous.jpg';
 import virtekLogo from '../assets/logos/virtek.png';
+import watonomousHumanoid from '../assets/experience/watonomousHumanoid.jpg';
 
 // The 3D viewer is only needed on project pages that have a model.
 const ModelViewer = lazy(() => import('./ModelViewer'));
@@ -114,7 +115,28 @@ const SectionHeading: React.FC<{ id?: string; as?: 'h1' | 'h2'; children: React.
   </div>
 );
 
-const experiences = [
+interface ExperienceMedia {
+  type?: 'image' | 'video';
+  src: string;
+  alt: string;
+  /** Still frame shown before a video plays. */
+  poster?: string;
+}
+
+interface Experience {
+  role: string;
+  org: string;
+  logo: string;
+  date: string;
+  location: string;
+  focus: string;
+  tags: string[];
+  bullets: string[];
+  /** Photos shown as thumbnails under the bullets; click opens full size. */
+  media?: ExperienceMedia[];
+}
+
+const experiences: Experience[] = [
   {
     role: 'Product Hardware Engineer',
     org: 'Brickeye',
@@ -141,6 +163,15 @@ const experiences = [
       'Built a wearable 6-DOF leader arm and developed firmware to read joint angles from STS3215 serial-bus servos over half-duplex UART, collecting data to train a humanoid in Isaac Sim.',
       'Leading VSLAM development using RTAB-Map, an Intel RealSense D435i, and ROS2 for RGB-D localization and 3D mapping, and developing IMU fusion on a GTSAM factor-graph backend.',
       'Developed embedded firmware on STM32 microcontrollers, implementing HAL-based USART communication in C/C++ for reliable inter-device data exchange and robotic subsystem coordination.'
+    ],
+    media: [
+      {
+        type: 'video',
+        src: '/videos/watonomous-vslam.mp4',
+        poster: '/videos/watonomous-vslam-poster.jpg',
+        alt: 'VSLAM demo: tracked visual features and the RGB-D point-cloud map built as the camera moves (1.5x speed)'
+      },
+      { src: watonomousHumanoid, alt: 'WATonomous humanoid robot standing on its support gantry in the team workshop' }
     ]
   },
   {
@@ -306,6 +337,14 @@ const ProjectsList: React.FC<ProjectsListProps> = ({ mode = 'default', projectSl
   const isWide = useIsWide();
   const [mediaTab, setMediaTab] = useState<number | 'model'>(0);
   const [hoveredSlug, setHoveredSlug] = useState<string | null>(null);
+  const [lightbox, setLightbox] = useState<ExperienceMedia | null>(null);
+
+  useEffect(() => {
+    if (!lightbox) return;
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setLightbox(null);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [lightbox]);
   const hoverHandlers = (project: Project) =>
     project.videoUrl
       ? {
@@ -750,11 +789,87 @@ const ProjectsList: React.FC<ProjectsListProps> = ({ mode = 'default', projectSl
 
                 <TagList tags={experience.tags} className="mb-5" />
                 <BulletList items={experience.bullets} />
+
+                {experience.media && experience.media.length > 0 && (
+                  <div className="mt-6 flex flex-wrap gap-3">
+                    {experience.media.map((item) => (
+                      <button
+                        key={item.src}
+                        type="button"
+                        onClick={() => setLightbox(item)}
+                        className="group block overflow-hidden rounded-lg border border-dark-border bg-black cursor-target"
+                        aria-label={`Enlarge ${item.type === 'video' ? 'video' : 'photo'}: ${item.alt}`}
+                      >
+                        {item.type === 'video' ? (
+                          <span className="relative block">
+                            <video
+                              src={item.src}
+                              poster={item.poster}
+                              muted
+                              loop
+                              playsInline
+                              preload="none"
+                              onMouseEnter={(event) => canHover() && event.currentTarget.play().catch(() => {})}
+                              onMouseLeave={(event) => event.currentTarget.pause()}
+                              className="block h-40 lg:h-48 w-auto"
+                            />
+                            <span className="absolute bottom-2 left-2 inline-flex items-center gap-1.5 rounded-full bg-black/70 px-2.5 py-1 text-xs font-medium text-white">
+                              <FaPlay className="h-2.5 w-2.5" aria-hidden="true" />
+                              Video
+                            </span>
+                          </span>
+                        ) : (
+                          <img
+                            src={item.src}
+                            alt={item.alt}
+                            loading="lazy"
+                            decoding="async"
+                            className="h-40 lg:h-48 w-auto object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                          />
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             </article>
           ))}
         </div>
       </div>
+
+      {lightbox && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={lightbox.alt}
+          onClick={() => setLightbox(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 cursor-zoom-out"
+        >
+          {lightbox.type === 'video' ? (
+            <video
+              src={lightbox.src}
+              poster={lightbox.poster}
+              autoPlay
+              muted
+              loop
+              controls
+              playsInline
+              onClick={(event) => event.stopPropagation()}
+              className="max-h-[90vh] max-w-full rounded-lg bg-black cursor-auto"
+            />
+          ) : (
+            <img src={lightbox.src} alt={lightbox.alt} className="max-h-[90vh] max-w-full rounded-lg object-contain" />
+          )}
+          <button
+            type="button"
+            onClick={() => setLightbox(null)}
+            className="absolute top-4 right-4 flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-xl text-white hover:bg-black/80 cursor-target"
+            aria-label="Close photo"
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       <SectionHeading id="skills" className="mt-24">Skills</SectionHeading>
 
