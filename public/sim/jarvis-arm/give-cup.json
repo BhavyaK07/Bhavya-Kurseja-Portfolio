@@ -1,0 +1,208 @@
+{
+ "slug": "give-cup",
+ "label": "Hand me the red cup",
+ "command": "give me the red cup",
+ "agent": "gemini",
+ "perception": "gemini-robotics-er",
+ "fingers": "stock",
+ "fps": 25.0,
+ "frames": 1061,
+ "bodies": 14,
+ "posScale": 10000.0,
+ "quatScale": 32767.0,
+ "duration": 42.44,
+ "claimed_ok": true,
+ "ok": true,
+ "truth": "handed over",
+ "summary": "I handed over the red cup to you.",
+ "events": [
+  {
+   "t": 0.55,
+   "kind": "command",
+   "text": "give me the red cup"
+  },
+  {
+   "t": 2.12,
+   "end": 5.56,
+   "kind": "skill",
+   "skill": "find",
+   "args": {
+    "description": "red cup"
+   },
+   "ok": false,
+   "message": "no 'red cup' visible from the scan pose"
+  },
+  {
+   "t": 5.56,
+   "kind": "view",
+   "view": 0,
+   "query": "red cup",
+   "found": 0
+  },
+  {
+   "t": 7.29,
+   "end": 10.02,
+   "kind": "skill",
+   "skill": "scan",
+   "args": {},
+   "ok": true,
+   "message": "see 4 object(s)"
+  },
+  {
+   "t": 10.02,
+   "kind": "view",
+   "view": 1,
+   "query": "*",
+   "found": 4
+  },
+  {
+   "t": 12.05,
+   "end": 28.71,
+   "kind": "skill",
+   "skill": "pick",
+   "args": {
+    "object_id": "obj3"
+   },
+   "ok": true,
+   "message": "holding obj3 (red cylinder)"
+  },
+  {
+   "t": 16.21,
+   "kind": "view",
+   "view": 2,
+   "query": "*",
+   "found": 3
+  },
+  {
+   "t": 19.41,
+   "kind": "view",
+   "view": 3,
+   "query": "*",
+   "found": 1
+  },
+  {
+   "t": 21.46,
+   "kind": "view",
+   "view": 4,
+   "query": "red cylinder",
+   "found": 1
+  },
+  {
+   "t": 30.35,
+   "end": 38.82,
+   "kind": "skill",
+   "skill": "handover",
+   "args": {},
+   "ok": true,
+   "message": "handed over obj3 (red cylinder); you said 'got it'"
+  },
+  {
+   "t": 33.85,
+   "kind": "say",
+   "text": "Here's the red cylinder. Take it and say 'got it'."
+  },
+  {
+   "t": 33.89,
+   "kind": "user",
+   "text": "got it"
+  },
+  {
+   "t": 40.79,
+   "kind": "result",
+   "ok": true,
+   "text": "I handed over the red cup to you."
+  }
+ ],
+ "views": [
+  {
+   "t": 5.56,
+   "image": "give-cup-view-0.jpg",
+   "query": "red cup",
+   "width": 640,
+   "height": 480,
+   "detections": []
+  },
+  {
+   "t": 10.02,
+   "image": "give-cup-view-1.jpg",
+   "query": "*",
+   "width": 640,
+   "height": 480,
+   "detections": [
+    {
+     "label": "yellow block",
+     "u": 52.2,
+     "v": 152.6
+    },
+    {
+     "label": "blue cylinder",
+     "u": 125.1,
+     "v": 323.5
+    },
+    {
+     "label": "red cylinder",
+     "u": 306.9,
+     "v": 274.1
+    },
+    {
+     "label": "green block",
+     "u": 478.1,
+     "v": 153.1
+    }
+   ]
+  },
+  {
+   "t": 16.21,
+   "image": "give-cup-view-2.jpg",
+   "query": "*",
+   "width": 640,
+   "height": 480,
+   "detections": [
+    {
+     "label": "green block",
+     "u": 14.4,
+     "v": 224.6
+    },
+    {
+     "label": "red cylinder",
+     "u": 97.3,
+     "v": 384.5
+    },
+    {
+     "label": "blue cylinder",
+     "u": 180.5,
+     "v": 437.0
+    }
+   ]
+  },
+  {
+   "t": 19.41,
+   "image": "give-cup-view-3.jpg",
+   "query": "*",
+   "width": 640,
+   "height": 480,
+   "detections": [
+    {
+     "label": "green block",
+     "u": 194.2,
+     "v": 215.0
+    }
+   ]
+  },
+  {
+   "t": 21.46,
+   "image": "give-cup-view-4.jpg",
+   "query": "red cylinder",
+   "width": 640,
+   "height": 480,
+   "detections": [
+    {
+     "label": "red cylinder",
+     "u": 304.6,
+     "v": 395.8
+    }
+   ]
+  }
+ ],
+ "still": "give-cup-still.jpg"
+}

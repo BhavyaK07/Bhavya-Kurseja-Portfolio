@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { FaChevronLeft, FaChevronRight, FaEnvelope, FaGithub, FaLinkedin, FaPlay, FaTrophy } from 'react-icons/fa';
+import { FaChevronLeft, FaChevronRight, FaCube, FaEnvelope, FaGithub, FaLinkedin, FaPlay, FaTrophy } from 'react-icons/fa';
 import { SiDevpost } from 'react-icons/si';
 import { Project, projects } from '../data/projects';
 import { EMAIL, NEXT_COOP_TERM } from '../data/profile';
@@ -11,6 +11,8 @@ import watonomousHumanoid from '../assets/experience/watonomousHumanoid.jpg';
 
 // The 3D viewer is only needed on project pages that have a model.
 const ModelViewer = lazy(() => import('./ModelViewer'));
+// Interactive MuJoCo replay (three.js + recorded runs); only on project pages that have one.
+const SimReplay = lazy(() => import('./SimReplay'));
 // Hero figure (three.js + a ~1 MB mesh); only loaded on screens wide enough to show it.
 const DitherHumanoid = lazy(() => import('./DitherHumanoid'));
 
@@ -319,6 +321,12 @@ const ProjectPreview: React.FC<{ project: Project; playing: boolean; lazy?: bool
           <CaptionTrack project={project} />
         </video>
       )}
+      {project.sim && !project.videoUrl && (
+        <span className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-black/70 px-2.5 py-1 text-xs font-medium text-white">
+          <FaCube className="h-2.5 w-2.5" aria-hidden="true" />
+          Interactive sim
+        </span>
+      )}
       {project.videoUrl && (
         <span
           className={`absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-black/70 px-2.5 py-1 text-xs font-medium text-white transition-opacity duration-300 ${
@@ -335,7 +343,7 @@ const ProjectPreview: React.FC<{ project: Project; playing: boolean; lazy?: bool
 
 const ProjectsList: React.FC<ProjectsListProps> = ({ mode = 'default', projectSlug }) => {
   const isWide = useIsWide();
-  const [mediaTab, setMediaTab] = useState<number | 'model'>(0);
+  const [mediaTab, setMediaTab] = useState<number | 'model' | 'sim'>(0);
   const [hoveredSlug, setHoveredSlug] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState<ExperienceMedia | null>(null);
 
@@ -359,7 +367,8 @@ const ProjectsList: React.FC<ProjectsListProps> = ({ mode = 'default', projectSl
   // hash target doesn't exist until after render). Returning to All Projects from a
   // project lands on that project's tile instead.
   useEffect(() => {
-    setMediaTab(0);
+    // Projects with an interactive sim open on it; the rest on their first photo.
+    setMediaTab(mode === 'detail' && projects.find((p) => p.slug === projectSlug)?.sim ? 'sim' : 0);
     if (mode === 'detail') {
       window.scrollTo(0, 0);
       lastViewedProjectSlug = projectSlug ?? null;
@@ -517,12 +526,11 @@ const ProjectsList: React.FC<ProjectsListProps> = ({ mode = 'default', projectSl
     const slide = typeof mediaTab === 'number' ? mediaTab : 0;
     const isVideo = Boolean(project.videoUrl) && mediaTab === images.length;
     const goTo = (index: number) => setMediaTab((index + slideCount) % slideCount);
-    const tabs: { key: number | 'model'; label: string }[] = project.model
-      ? [
-          { key: 0, label: project.videoUrl ? 'Photos & Video' : 'Photos' },
-          { key: 'model', label: '3D Model' }
-        ]
-      : [];
+    const tabs: { key: number | 'model' | 'sim'; label: string }[] = [
+      ...(project.sim ? [{ key: 'sim' as const, label: 'Interactive Sim' }] : []),
+      { key: 0, label: project.videoUrl ? 'Photos & Video' : 'Photos' },
+      ...(project.model ? [{ key: 'model' as const, label: '3D Model' }] : [])
+    ];
     const arrowClass =
       'absolute top-1/2 -translate-y-1/2 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80 transition-colors duration-150 cursor-target';
 
@@ -534,7 +542,11 @@ const ProjectsList: React.FC<ProjectsListProps> = ({ mode = 'default', projectSl
       <>
         <article className="card rounded-2xl overflow-hidden">
           <div className="relative bg-dark-bg">
-            {mediaTab === 'model' && project.model ? (
+            {mediaTab === 'sim' && project.sim ? (
+              <Suspense fallback={<div className="h-[340px] lg:h-[460px]" />}>
+                <SimReplay baseUrl={project.sim.baseUrl} title={project.title} />
+              </Suspense>
+            ) : mediaTab === 'model' && project.model ? (
               <Suspense fallback={<div className="h-72 lg:h-[420px]" />}>
                 <ModelViewer
                   url={project.model.url}
@@ -561,7 +573,7 @@ const ProjectsList: React.FC<ProjectsListProps> = ({ mode = 'default', projectSl
               <ProjectImage project={project} src={images[slide] ?? project.image} className="h-72 lg:h-[420px]" />
             )}
 
-            {mediaTab !== 'model' && slideCount > 1 && (
+            {typeof mediaTab === 'number' && slideCount > 1 && (
               <>
                 <button
                   type="button"
@@ -600,7 +612,8 @@ const ProjectsList: React.FC<ProjectsListProps> = ({ mode = 'default', projectSl
           {tabs.length > 1 && (
             <div className="px-6 pt-4 flex flex-wrap gap-2" role="tablist" aria-label="Project media">
               {tabs.map((tab) => {
-                const selected = (tab.key === 'model') === (mediaTab === 'model');
+                const selected =
+                  typeof tab.key === 'number' ? typeof mediaTab === 'number' : tab.key === mediaTab;
                 return (
                   <button
                     key={String(tab.key)}
