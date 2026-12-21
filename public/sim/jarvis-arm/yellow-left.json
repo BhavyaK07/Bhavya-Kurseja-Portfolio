@@ -1,0 +1,255 @@
+{
+ "slug": "yellow-left",
+ "label": "Move the yellow block to the left",
+ "command": "put the yellow block on the left",
+ "agent": "gemini",
+ "perception": "gemini-robotics-er",
+ "fingers": "stock",
+ "fps": 25.0,
+ "frames": 1052,
+ "bodies": 14,
+ "posScale": 10000.0,
+ "quatScale": 32767.0,
+ "duration": 42.08,
+ "claimed_ok": true,
+ "ok": true,
+ "truth": "on the left",
+ "summary": "I placed the yellow block on the left side of the table.",
+ "events": [
+  {
+   "t": 0.55,
+   "kind": "command",
+   "text": "put the yellow block on the left"
+  },
+  {
+   "t": 1.95,
+   "end": 6.43,
+   "kind": "skill",
+   "skill": "scan",
+   "args": {},
+   "ok": true,
+   "message": "see 4 object(s)"
+  },
+  {
+   "t": 6.43,
+   "kind": "view",
+   "view": 0,
+   "query": "*",
+   "found": 4
+  },
+  {
+   "t": 8.158,
+   "end": 23.84,
+   "kind": "skill",
+   "skill": "pick",
+   "args": {
+    "object_id": "obj1"
+   },
+   "ok": true,
+   "message": "holding obj1 (yellow block)"
+  },
+  {
+   "t": 13.05,
+   "kind": "view",
+   "view": 1,
+   "query": "*",
+   "found": 3
+  },
+  {
+   "t": 17.07,
+   "kind": "view",
+   "view": 2,
+   "query": "*",
+   "found": 4
+  },
+  {
+   "t": 19.61,
+   "kind": "view",
+   "view": 3,
+   "query": "yellow block",
+   "found": 1
+  },
+  {
+   "t": 25.65,
+   "end": 32.93,
+   "kind": "skill",
+   "skill": "place",
+   "args": {
+    "location": "left"
+   },
+   "ok": true,
+   "message": "placed obj1 (yellow block) on left"
+  },
+  {
+   "t": 32.93,
+   "kind": "view",
+   "view": 4,
+   "query": "yellow block",
+   "found": 1
+  },
+  {
+   "t": 34.59,
+   "end": 38.39,
+   "kind": "skill",
+   "skill": "scan",
+   "args": {},
+   "ok": true,
+   "message": "see 4 object(s)"
+  },
+  {
+   "t": 38.39,
+   "kind": "view",
+   "view": 5,
+   "query": "*",
+   "found": 4
+  },
+  {
+   "t": 40.39,
+   "kind": "result",
+   "ok": true,
+   "text": "I placed the yellow block on the left side of the table."
+  }
+ ],
+ "views": [
+  {
+   "t": 6.43,
+   "image": "yellow-left-view-0.jpg",
+   "query": "*",
+   "width": 640,
+   "height": 480,
+   "detections": [
+    {
+     "label": "yellow block",
+     "u": 52.2,
+     "v": 151.7
+    },
+    {
+     "label": "blue cylinder",
+     "u": 126.7,
+     "v": 323.5
+    },
+    {
+     "label": "red cylinder",
+     "u": 307.5,
+     "v": 274.1
+    },
+    {
+     "label": "green block",
+     "u": 478.1,
+     "v": 153.4
+    }
+   ]
+  },
+  {
+   "t": 13.05,
+   "image": "yellow-left-view-1.jpg",
+   "query": "*",
+   "width": 640,
+   "height": 480,
+   "detections": [
+    {
+     "label": "blue cylinder",
+     "u": 211.2,
+     "v": 217.0
+    },
+    {
+     "label": "red cylinder",
+     "u": 50.2,
+     "v": 123.1
+    },
+    {
+     "label": "yellow cube",
+     "u": 132.8,
+     "v": 352.3
+    }
+   ]
+  },
+  {
+   "t": 17.07,
+   "image": "yellow-left-view-2.jpg",
+   "query": "*",
+   "width": 640,
+   "height": 480,
+   "detections": [
+    {
+     "label": "red cylinder",
+     "u": 173.1,
+     "v": 88.3
+    },
+    {
+     "label": "blue cylinder",
+     "u": 491.2,
+     "v": 180.2
+    },
+    {
+     "label": "yellow block",
+     "u": 345.3,
+     "v": 388.6
+    },
+    {
+     "label": "green block",
+     "u": 42.9,
+     "v": 57.6
+    }
+   ]
+  },
+  {
+   "t": 19.61,
+   "image": "yellow-left-view-3.jpg",
+   "query": "yellow block",
+   "width": 640,
+   "height": 480,
+   "detections": [
+    {
+     "label": "yellow block",
+     "u": 362.9,
+     "v": 397.4
+    }
+   ]
+  },
+  {
+   "t": 32.93,
+   "image": "yellow-left-view-4.jpg",
+   "query": "yellow block",
+   "width": 640,
+   "height": 480,
+   "detections": [
+    {
+     "label": "yellow block",
+     "u": 341.8,
+     "v": 407.0
+    }
+   ]
+  },
+  {
+   "t": 38.39,
+   "image": "yellow-left-view-5.jpg",
+   "query": "*",
+   "width": 640,
+   "height": 480,
+   "detections": [
+    {
+     "label": "blue cylinder",
+     "u": 126.4,
+     "v": 324.2
+    },
+    {
+     "label": "red cylinder",
+     "u": 306.9,
+     "v": 273.8
+    },
+    {
+     "label": "green cube",
+     "u": 478.1,
+     "v": 153.4
+    },
+    {
+     "label": "yellow cube",
+     "u": 593.0,
+     "v": 192.0
+    }
+   ]
+  }
+ ],
+ "still": "yellow-left-still.jpg"
+}

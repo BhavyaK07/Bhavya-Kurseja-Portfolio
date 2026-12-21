@@ -1,0 +1,313 @@
+{
+ "slug": "stack",
+ "label": "Stack the green block on the yellow one",
+ "command": "put the green block on the yellow block",
+ "agent": "gemini",
+ "perception": "gemini-robotics-er",
+ "fingers": "stock",
+ "fps": 25.0,
+ "frames": 1346,
+ "bodies": 14,
+ "posScale": 10000.0,
+ "quatScale": 32767.0,
+ "duration": 53.84,
+ "claimed_ok": true,
+ "ok": true,
+ "truth": "on the yellow block",
+ "summary": "I have successfully placed the green block on top of the yellow block.",
+ "events": [
+  {
+   "t": 0.55,
+   "kind": "command",
+   "text": "put the green block on the yellow block"
+  },
+  {
+   "t": 1.87,
+   "end": 6.35,
+   "kind": "skill",
+   "skill": "scan",
+   "args": {},
+   "ok": true,
+   "message": "see 4 object(s)"
+  },
+  {
+   "t": 6.35,
+   "kind": "view",
+   "view": 0,
+   "query": "*",
+   "found": 4
+  },
+  {
+   "t": 8.41,
+   "end": 23.9,
+   "kind": "skill",
+   "skill": "pick",
+   "args": {
+    "object_id": "obj4"
+   },
+   "ok": true,
+   "message": "holding obj4 (green box)"
+  },
+  {
+   "t": 12.18,
+   "kind": "view",
+   "view": 1,
+   "query": "*",
+   "found": 1
+  },
+  {
+   "t": 17.504,
+   "kind": "view",
+   "view": 2,
+   "query": "*",
+   "found": 2
+  },
+  {
+   "t": 19.46,
+   "kind": "view",
+   "view": 3,
+   "query": "green box",
+   "found": 1
+  },
+  {
+   "t": 25.53,
+   "end": 41.32,
+   "kind": "skill",
+   "skill": "place",
+   "args": {
+    "object_id": "obj1"
+   },
+   "ok": true,
+   "message": "placed obj4 (green box) on obj1 (yellow box)"
+  },
+  {
+   "t": 30.22,
+   "kind": "view",
+   "view": 4,
+   "query": "*",
+   "found": 4
+  },
+  {
+   "t": 34.48,
+   "kind": "view",
+   "view": 5,
+   "query": "yellow box",
+   "found": 1
+  },
+  {
+   "t": 36.32,
+   "kind": "view",
+   "view": 6,
+   "query": "yellow box",
+   "found": 1
+  },
+  {
+   "t": 41.32,
+   "kind": "view",
+   "view": 7,
+   "query": "green box",
+   "found": 1
+  },
+  {
+   "t": 42.86,
+   "end": 49.77,
+   "kind": "skill",
+   "skill": "scan",
+   "args": {},
+   "ok": true,
+   "message": "see 4 object(s)"
+  },
+  {
+   "t": 49.77,
+   "kind": "view",
+   "view": 8,
+   "query": "*",
+   "found": 4
+  },
+  {
+   "t": 52.21,
+   "kind": "result",
+   "ok": true,
+   "text": "I have successfully placed the green block on top of the yellow block."
+  }
+ ],
+ "views": [
+  {
+   "t": 6.35,
+   "image": "stack-view-0.jpg",
+   "query": "*",
+   "width": 640,
+   "height": 480,
+   "detections": [
+    {
+     "label": "yellow box",
+     "u": 52.2,
+     "v": 152.2
+    },
+    {
+     "label": "blue cylinder",
+     "u": 123.5,
+     "v": 323.8
+    },
+    {
+     "label": "red cylinder",
+     "u": 307.2,
+     "v": 274.1
+    },
+    {
+     "label": "green box",
+     "u": 478.1,
+     "v": 153.6
+    }
+   ]
+  },
+  {
+   "t": 12.18,
+   "image": "stack-view-1.jpg",
+   "query": "*",
+   "width": 640,
+   "height": 480,
+   "detections": [
+    {
+     "label": "green block",
+     "u": 97.3,
+     "v": 374.6
+    }
+   ]
+  },
+  {
+   "t": 17.504,
+   "image": "stack-view-2.jpg",
+   "query": "*",
+   "width": 640,
+   "height": 480,
+   "detections": [
+    {
+     "label": "green block",
+     "u": 345.0,
+     "v": 379.7
+    },
+    {
+     "label": "red cylinder",
+     "u": 104.3,
+     "v": 402.5
+    }
+   ]
+  },
+  {
+   "t": 19.46,
+   "image": "stack-view-3.jpg",
+   "query": "green box",
+   "width": 640,
+   "height": 480,
+   "detections": [
+    {
+     "label": "green box",
+     "u": 362.2,
+     "v": 395.8
+    }
+   ]
+  },
+  {
+   "t": 30.22,
+   "image": "stack-view-4.jpg",
+   "query": "*",
+   "width": 640,
+   "height": 480,
+   "detections": [
+    {
+     "label": "red cylinder",
+     "u": 65.0,
+     "v": 144.2
+    },
+    {
+     "label": "blue cylinder",
+     "u": 212.5,
+     "v": 240.2
+    },
+    {
+     "label": "yellow cube",
+     "u": 128.6,
+     "v": 373.0
+    },
+    {
+     "label": "green pyramid",
+     "u": 348.2,
+     "v": 453.6
+    }
+   ]
+  },
+  {
+   "t": 34.48,
+   "image": "stack-view-5.jpg",
+   "query": "yellow box",
+   "width": 640,
+   "height": 480,
+   "detections": [
+    {
+     "label": "yellow box",
+     "u": 332.8,
+     "v": 399.8
+    }
+   ]
+  },
+  {
+   "t": 36.32,
+   "image": "stack-view-6.jpg",
+   "query": "yellow box",
+   "width": 640,
+   "height": 480,
+   "detections": [
+    {
+     "label": "yellow box",
+     "u": 337.9,
+     "v": 386.4
+    }
+   ]
+  },
+  {
+   "t": 41.32,
+   "image": "stack-view-7.jpg",
+   "query": "green box",
+   "width": 640,
+   "height": 480,
+   "detections": [
+    {
+     "label": "green box",
+     "u": 333.4,
+     "v": 449.8
+    }
+   ]
+  },
+  {
+   "t": 49.77,
+   "image": "stack-view-8.jpg",
+   "query": "*",
+   "width": 640,
+   "height": 480,
+   "detections": [
+    {
+     "label": "blue cylinder",
+     "u": 125.1,
+     "v": 323.3
+    },
+    {
+     "label": "red cylinder",
+     "u": 307.2,
+     "v": 274.1
+    },
+    {
+     "label": "green block",
+     "u": 45.4,
+     "v": 145.9
+    },
+    {
+     "label": "yellow block",
+     "u": 63.7,
+     "v": 151.2
+    }
+   ]
+  }
+ ],
+ "still": "stack-still.jpg"
+}
