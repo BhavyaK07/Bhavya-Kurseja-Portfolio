@@ -87,6 +87,7 @@ export const projects: Project[] = [
       { label: 'Verify result', detail: 'Camera, ToF, servo load' }
     ],
     technologies: ['Python', 'MuJoCo', 'Gemini Robotics-ER', 'OpenCV', 'Inverse Kinematics', 'Raspberry Pi', 'STS3215 Servos', 'VL53L1X ToF', 'CadQuery', 'C++'],
+    githubUrl: 'https://github.com/BhavyaK07/Jarvis-Arm',
     buttonText: "View Project"
   },
 
