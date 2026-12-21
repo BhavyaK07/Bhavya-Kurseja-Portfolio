@@ -65,14 +65,14 @@ export const projects: Project[] = [
     slug: 'jarvis-arm',
     title: "Jarvis Arm - Voice-Controlled Robot Arm with Open-Vocabulary Perception",
     featured: true,
-    description: "A voice-controlled 6-DOF robot arm (SO-101) that finds objects from plain-language requests, picks them up and places or hands them over, and checks each step with its wrist camera, a time-of-flight sensor and servo feedback. Developed against a MuJoCo digital twin with a 50-scene evaluation harness; the real arm is assembled and being calibrated.",
+    description: "A 6-DOF robot arm (SO-101) you can simply talk to. Ask for “the red cup” and it spots the cup with its wrist camera, picks it up, and hands it over or sets it down where you asked, double-checking each step with the camera, a time-of-flight sensor and servo feedback. It talks back, too: the onboard AI assistant is modelled on TARS from Interstellar, with dry wit, deadpan sarcasm and an adjustable humour setting (currently 100%), but it gets serious when there is a job to do. Built and tested against a MuJoCo digital twin with a 50-scene evaluation harness; the real arm is assembled and being calibrated.",
     highlights: [
       "Open-vocabulary perception: Gemini Robotics-ER locates the requested object in the wrist-camera image, and the pixel becomes a 3D target through the camera model, forward kinematics and a ray-table intersection.",
       "Found and corrected a systematic depth bias: projecting a tall object's image point onto the table plane put it 2-5 cm too far away. Fixed with mid-height reprojection along the camera ray, two-view triangulation, and a palm-mounted VL53L1X ToF height reading.",
       "LLM planner works through validated skills (scan, find, pick, place, hand over) as function calls; every skill verifies its own result, and a code-level guard stops the planner from claiming success after a failed step.",
-      "Built an evaluation harness that runs 50 seeded, randomized scenes through the full stack in MuJoCo and judges them from simulator ground truth, tracking false successes, arm halts and disturbed objects: 35/50 task success with the Gemini planner, about 90% on blocks.",
+      "Built an evaluation harness that runs 50 seeded, randomized scenes through the full stack in MuJoCo and judges them from simulator ground truth, tracking false successes, arm halts and disturbed objects: 35/50 task success with the Gemini planner",
       "Contact-aware control: guarded moves stop on servo-load changes and stalls, and an overload watchdog freezes the arm, so a bump is reported to the planner instead of pushed through.",
-      "Hardware bring-up: 6 STS3215 bus servos on a Raspberry Pi 4; a C++ servo setup tool, joint calibration that writes homing offsets to servo EEPROM, and a CadQuery camera + ToF bracket for a TPU Fin-Ray gripper with automated collision checks."
+      "Hardware bring-up: 6 STS3215 bus servos on a Raspberry Pi 4; a C++ servo setup tool, joint calibration that writes homing offsets to servo EEPROM, and a custom designed camera + ToF bracket for a TPU Fin-Ray gripper with automated collision checks."
     ],
     image: jarvisArmRealImage,
     images: [jarvisArmWaveImage, jarvisArmRealImage, jarvisArmRealSideImage, jarvisArmImage],
