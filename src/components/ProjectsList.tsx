@@ -4,10 +4,12 @@ import { SiDevpost } from 'react-icons/si';
 import { Project, projects } from '../data/projects';
 import { EMAIL, NEXT_COOP_TERM } from '../data/profile';
 import SystemDiagram from './SystemDiagram';
+import ExperienceShowcase, { FeatureCard, Showcase, ShowcaseFeature } from './ExperienceShowcase';
 import brickeyeLogo from '../assets/logos/brickeye.png';
 import watonomousLogo from '../assets/logos/watonomous.jpg';
 import virtekLogo from '../assets/logos/virtek.png';
 import watonomousHumanoid from '../assets/experience/watonomousHumanoid.jpg';
+import brickeyeSensorPcb from '../assets/experience/brickeyeSensorPcb.png';
 
 // The 3D viewer is only needed on project pages that have a model.
 const ModelViewer = lazy(() => import('./ModelViewer'));
@@ -134,8 +136,10 @@ interface Experience {
   focus: string;
   tags: string[];
   bullets: string[];
-  /** Photos shown as thumbnails under the bullets; click opens full size. */
-  media?: ExperienceMedia[];
+  /** A large framed demo recording with chapters, shown in place of small thumbnails. */
+  showcase?: Showcase;
+  /** Image + write-up cards shown under the showcase (hardware, photos). */
+  features?: ShowcaseFeature[];
 }
 
 const experiences: Experience[] = [
@@ -151,6 +155,40 @@ const experiences: Experience[] = [
       'Own an end-to-end LoRaWAN monitoring platform, from sensor to gateway to live 3D dashboard, tracking real-time telemetry from 100+ sensors across active construction sites and residential homes at a 100% packet delivery ratio (PDR).',
       'Designed a prototype temperature/humidity sensor PCB in KiCAD and wrote C++ firmware for its ARM Cortex-M0 data logger.',
       'Characterized sensor response to water exposure, testing detection behaviour to validate performance for leak monitoring.'
+    ],
+    showcase: {
+      src: '/videos/brickeye/platform.mp4',
+      poster: '/videos/brickeye/poster.jpg',
+      title: 'LoRaWAN monitoring platform · live',
+      alt: 'Demo of the LoRaWAN monitoring platform: drilling down from a portfolio of sites to a 3D site model, an exploded building, a floor plan and a live leak sensor with its telemetry',
+      chapters: [
+        { time: 0, label: 'Portfolio', thumb: '/videos/brickeye/ch0.jpg' },
+        { time: 2.85, label: '3D site model', thumb: '/videos/brickeye/ch1.jpg' },
+        { time: 9.3, label: 'Building floors', thumb: '/videos/brickeye/ch2.jpg' },
+        { time: 12.3, label: 'Floor plan', thumb: '/videos/brickeye/ch3.jpg' },
+        { time: 16.45, label: 'Live telemetry', thumb: '/videos/brickeye/ch4.jpg' },
+        { time: 19.75, label: 'Device details', thumb: '/videos/brickeye/ch5.jpg' }
+      ]
+    },
+    features: [
+      {
+        image: brickeyeSensorPcb,
+        alt: 'KiCad layout of the prototype temperature/humidity sensor board',
+        eyebrow: 'Hardware · KiCad',
+        title: 'Temperature / humidity sensor PCB',
+        description:
+          'A prototype I²C sensor board I designed in KiCad, read by the ARM Cortex-M0 data logger I wrote the C++ firmware for.',
+        fit: 'contain',
+        background: '#001023',
+        aspect: 733 / 753,
+        hotspots: [
+          { x: 36.2, y: 63.7, label: 'U1 · Sensirion SHT45', detail: 'Temperature and humidity sensor on I²C' },
+          { x: 46.4, y: 73.7, label: 'FL1 · SF2 filter cap', detail: 'Membrane cap that shields the sensor from water and dust' },
+          { x: 35.9, y: 32.5, label: 'J1 · I²C connector', detail: '4 pins: GND, 3.3 V, SDA, SCL' },
+          { x: 60.0, y: 28.2, label: 'R1 · SDA pull-up', detail: 'Pulls the data line up to 3.3 V' },
+          { x: 60.0, y: 55.5, label: 'R2 · SCL pull-up', detail: 'Pulls the clock line up to 3.3 V' }
+        ]
+      }
     ]
   },
   {
@@ -166,14 +204,29 @@ const experiences: Experience[] = [
       'Leading VSLAM development using RTAB-Map, an Intel RealSense D435i, and ROS2 for RGB-D localization and 3D mapping, and developing IMU fusion on a GTSAM factor-graph backend.',
       'Developed embedded firmware on STM32 microcontrollers, implementing HAL-based USART communication in C/C++ for reliable inter-device data exchange and robotic subsystem coordination.'
     ],
-    media: [
+    showcase: {
+      src: '/videos/watonomous/vslam.mp4',
+      poster: '/videos/watonomous/poster.jpg',
+      title: 'rtabmap · ROS 2 · RealSense D435i',
+      alt: 'VSLAM demo at 1.5x speed: the RGB-D point-cloud map and camera trajectory built live, with the tracked visual features in an inset',
+      chapters: [
+        { time: 0, label: 'Live mapping', thumb: '/videos/watonomous/ch0.jpg' },
+        { time: 5.85, label: 'Feature tracking', thumb: '/videos/watonomous/ch1.jpg' },
+        { time: 11.05, label: 'Trajectory', thumb: '/videos/watonomous/ch2.jpg' }
+      ]
+    },
+    features: [
       {
-        type: 'video',
-        src: '/videos/watonomous-vslam.mp4',
-        poster: '/videos/watonomous-vslam-poster.jpg',
-        alt: 'VSLAM demo: tracked visual features and the RGB-D point-cloud map built as the camera moves (1.5x speed)'
-      },
-      { src: watonomousHumanoid, alt: 'WATonomous humanoid robot standing on its support gantry in the team workshop' }
+        image: watonomousHumanoid,
+        alt: 'WATonomous humanoid robot standing on its support gantry in the team workshop',
+        eyebrow: 'Platform',
+        title: 'WATonomous humanoid',
+        description:
+          'The humanoid my perception and firmware work is for, on its support gantry in the team workshop.',
+        fit: 'cover',
+        aspect: 4 / 3,
+        focus: '50% 53%'
+      }
     ]
   },
   {
@@ -837,47 +890,27 @@ const ProjectsList: React.FC<ProjectsListProps> = ({ mode = 'default', projectSl
                 <TagList tags={experience.tags} className="mb-5" />
                 <BulletList items={experience.bullets} />
 
-                {experience.media && experience.media.length > 0 && (
-                  <div className="mt-6 flex flex-wrap gap-3">
-                    {experience.media.map((item) => (
-                      <button
-                        key={item.src}
-                        type="button"
-                        onClick={() => setLightbox(item)}
-                        className="group block overflow-hidden rounded-lg border border-dark-border bg-black cursor-target"
-                        aria-label={`Enlarge ${item.type === 'video' ? 'video' : 'photo'}: ${item.alt}`}
-                      >
-                        {item.type === 'video' ? (
-                          <span className="relative block">
-                            <video
-                              src={item.src}
-                              poster={item.poster}
-                              muted
-                              loop
-                              playsInline
-                              preload="none"
-                              onMouseEnter={(event) => canHover() && event.currentTarget.play().catch(() => {})}
-                              onMouseLeave={(event) => event.currentTarget.pause()}
-                              className="block h-40 lg:h-48 w-auto"
-                            />
-                            <span className="absolute bottom-2 left-2 inline-flex items-center gap-1.5 rounded-full bg-black/70 px-2.5 py-1 text-xs font-medium text-white">
-                              <FaPlay className="h-2.5 w-2.5" aria-hidden="true" />
-                              Video
-                            </span>
-                          </span>
-                        ) : (
-                          <img
-                            src={item.src}
-                            alt={item.alt}
-                            loading="lazy"
-                            decoding="async"
-                            className="h-40 lg:h-48 w-auto object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                          />
-                        )}
-                      </button>
-                    ))}
-                  </div>
+                {experience.showcase && (
+                  <ExperienceShowcase
+                    showcase={experience.showcase}
+                    onExpand={() =>
+                      setLightbox({
+                        type: 'video',
+                        src: experience.showcase!.src,
+                        poster: experience.showcase!.poster,
+                        alt: experience.showcase!.alt
+                      })
+                    }
+                  />
                 )}
+
+                {experience.features?.map((feature) => (
+                  <FeatureCard
+                    key={feature.title}
+                    feature={feature}
+                    onExpand={() => setLightbox({ src: feature.image, alt: feature.alt })}
+                  />
+                ))}
               </div>
             </article>
           ))}
