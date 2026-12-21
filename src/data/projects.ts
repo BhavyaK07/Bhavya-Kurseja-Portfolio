@@ -1,5 +1,8 @@
 import autoniMakeImage from '../assets/projects/autoniMake.jpeg';
 import jarvisArmImage from '../assets/projects/jarvisArm.jpg';
+import jarvisArmRealImage from '../assets/projects/jarvisArmReal.jpg';
+import jarvisArmRealSideImage from '../assets/projects/jarvisArmRealSide.jpg';
+import jarvisArmTallImage from '../assets/projects/jarvisArmTall.jpg';
 import auroraImage from '../assets/projects/aurora.png';
 import botAutonomyImage from '../assets/projects/botAutonomy.png';
 import pillBotImage from '../assets/projects/pillBot.jpg';
@@ -18,6 +21,11 @@ export interface Project {
   /** 'cover' fills the frame (photos); 'contain' shows the whole image on imageBg (logos). Default: cover. */
   imageFit?: 'cover' | 'contain';
   imageBg?: string;
+  /**
+   * Optional portrait version of the image for the featured card on large screens, where the
+   * image panel is as tall as the text beside it (about 3:4). Shown anchored to its top edge.
+   */
+  tallImage?: string;
   /** Short award line shown as a badge, e.g. on featured cards. */
   award?: string;
   /** Steps for the "How It Works" system diagram on the project page. */
@@ -66,7 +74,9 @@ export const projects: Project[] = [
       "Contact-aware control: guarded moves stop on servo-load changes and stalls, and an overload watchdog freezes the arm, so a bump is reported to the planner instead of pushed through.",
       "Hardware bring-up: 6 STS3215 bus servos on a Raspberry Pi 4; a C++ servo setup tool, joint calibration that writes homing offsets to servo EEPROM, and a CadQuery camera + ToF bracket for a TPU Fin-Ray gripper with automated collision checks."
     ],
-    image: jarvisArmImage,
+    image: jarvisArmRealImage,
+    images: [jarvisArmRealImage, jarvisArmRealSideImage, jarvisArmImage],
+    tallImage: jarvisArmTallImage,
     sim: { baseUrl: '/sim/jarvis-arm' },
     pipeline: [
       { label: 'Voice command', detail: 'Wake word, Whisper STT' },

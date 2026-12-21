@@ -244,25 +244,42 @@ const cardId = (project: Project) => `project-card-${project.slug}`;
 let lastViewedProjectSlug: string | null = null;
 
 /** Project image framed per its type: photos fill the frame, logos sit on their own background. */
-const ProjectImage: React.FC<{ project: Project; src?: string; lazy?: boolean; className?: string }> = ({
-  project,
-  src = project.image,
-  lazy = false,
-  className = ''
-}) => {
+const ProjectImage: React.FC<{
+  project: Project;
+  src?: string;
+  lazy?: boolean;
+  className?: string;
+  /** Use project.tallImage on large screens (the featured card's tall image panel). */
+  tall?: boolean;
+}> = ({ project, src = project.image, lazy = false, className = '', tall = false }) => {
   const contain = project.imageFit === 'contain';
+  const tallSrc = tall && !contain ? project.tallImage : undefined;
+  const img = (
+    <img
+      src={src}
+      alt={project.title}
+      loading={lazy ? 'lazy' : undefined}
+      decoding="async"
+      className={
+        contain
+          ? 'max-h-full max-w-full object-contain'
+          : `h-full w-full object-cover ${tallSrc ? 'lg:object-top' : ''}`
+      }
+    />
+  );
   return (
     <div
       className={`flex items-center justify-center overflow-hidden ${contain ? 'p-6' : ''} ${className}`}
       style={{ backgroundColor: contain ? project.imageBg ?? '#000000' : '#000000' }}
     >
-      <img
-        src={src}
-        alt={project.title}
-        loading={lazy ? 'lazy' : undefined}
-        decoding="async"
-        className={contain ? 'max-h-full max-w-full object-contain' : 'h-full w-full object-cover'}
-      />
+      {tallSrc ? (
+        <picture className="block h-full w-full">
+          <source media="(min-width: 1024px)" srcSet={tallSrc} />
+          {img}
+        </picture>
+      ) : (
+        img
+      )}
     </div>
   );
 };
@@ -276,12 +293,13 @@ const CaptionTrack: React.FC<{ project: Project }> = ({ project }) =>
  * Card image that plays the project's demo clip while the card is hovered (mouse only).
  * The video isn't downloaded until the first hover.
  */
-const ProjectPreview: React.FC<{ project: Project; playing: boolean; lazy?: boolean; className?: string }> = ({
-  project,
-  playing,
-  lazy = false,
-  className = ''
-}) => {
+const ProjectPreview: React.FC<{
+  project: Project;
+  playing: boolean;
+  lazy?: boolean;
+  className?: string;
+  tall?: boolean;
+}> = ({ project, playing, lazy = false, className = '', tall = false }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [loaded, setLoaded] = useState(false);
   const [visible, setVisible] = useState(false);
@@ -305,7 +323,7 @@ const ProjectPreview: React.FC<{ project: Project; playing: boolean; lazy?: bool
 
   return (
     <div className={`relative overflow-hidden ${className}`}>
-      <ProjectImage project={project} lazy={lazy} className="absolute inset-0" />
+      <ProjectImage project={project} lazy={lazy} tall={tall} className="absolute inset-0" />
       {project.videoUrl && loaded && (
         <video
           ref={videoRef}
@@ -423,6 +441,7 @@ const ProjectsList: React.FC<ProjectsListProps> = ({ mode = 'default', projectSl
                 project={project}
                 playing={hoveredSlug === project.slug}
                 lazy={index > 0}
+                tall
                 className="aspect-[4/3] lg:aspect-auto lg:h-full lg:min-h-[340px]"
               />
             </a>
