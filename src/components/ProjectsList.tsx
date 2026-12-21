@@ -251,8 +251,23 @@ const ProjectImage: React.FC<{
   className?: string;
   /** Use project.tallImage on large screens (the featured card's tall image panel). */
   tall?: boolean;
-}> = ({ project, src = project.image, lazy = false, className = '', tall = false }) => {
+  /** Show the whole photo (no crop) over a blurred copy of itself, for the wide detail slides. */
+  whole?: boolean;
+}> = ({ project, src = project.image, lazy = false, className = '', tall = false, whole = false }) => {
   const contain = project.imageFit === 'contain';
+  if (whole && !contain) {
+    return (
+      <div className={`relative flex items-center justify-center overflow-hidden bg-black ${className}`}>
+        <img
+          src={src}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full scale-110 object-cover opacity-40 blur-2xl"
+        />
+        <img src={src} alt={project.title} decoding="async" className="relative h-full w-full object-contain" />
+      </div>
+    );
+  }
   const tallSrc = tall && !contain ? project.tallImage : undefined;
   const img = (
     <img
@@ -584,12 +599,12 @@ const ProjectsList: React.FC<ProjectsListProps> = ({ mode = 'default', projectSl
                 loop
                 controls
                 playsInline
-                className="block h-72 lg:h-[420px] w-full object-contain bg-black"
+                className="block h-80 lg:h-[520px] w-full object-contain bg-black"
               >
                 <CaptionTrack project={project} />
               </video>
             ) : (
-              <ProjectImage project={project} src={images[slide] ?? project.image} className="h-72 lg:h-[420px]" />
+              <ProjectImage project={project} src={images[slide] ?? project.image} whole className="h-80 lg:h-[520px]" />
             )}
 
             {typeof mediaTab === 'number' && slideCount > 1 && (

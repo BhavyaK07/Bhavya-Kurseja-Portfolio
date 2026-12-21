@@ -2,7 +2,7 @@ import autoniMakeImage from '../assets/projects/autoniMake.jpeg';
 import jarvisArmImage from '../assets/projects/jarvisArm.jpg';
 import jarvisArmRealImage from '../assets/projects/jarvisArmReal.jpg';
 import jarvisArmRealSideImage from '../assets/projects/jarvisArmRealSide.jpg';
-import jarvisArmTallImage from '../assets/projects/jarvisArmTall.jpg';
+import jarvisArmWaveImage from '../assets/projects/jarvisArmWave.jpg';
 import auroraImage from '../assets/projects/aurora.png';
 import botAutonomyImage from '../assets/projects/botAutonomy.png';
 import pillBotImage from '../assets/projects/pillBot.jpg';
@@ -75,8 +75,8 @@ export const projects: Project[] = [
       "Hardware bring-up: 6 STS3215 bus servos on a Raspberry Pi 4; a C++ servo setup tool, joint calibration that writes homing offsets to servo EEPROM, and a CadQuery camera + ToF bracket for a TPU Fin-Ray gripper with automated collision checks."
     ],
     image: jarvisArmRealImage,
-    images: [jarvisArmRealImage, jarvisArmRealSideImage, jarvisArmImage],
-    tallImage: jarvisArmTallImage,
+    images: [jarvisArmWaveImage, jarvisArmRealImage, jarvisArmRealSideImage, jarvisArmImage],
+    tallImage: jarvisArmWaveImage,
     sim: { baseUrl: '/sim/jarvis-arm' },
     pipeline: [
       { label: 'Voice command', detail: 'Wake word, Whisper STT' },
