@@ -201,13 +201,13 @@ const experiences: Experience[] = [
     tags: ['ROS2', 'VSLAM', 'RTAB-Map', 'GTSAM', 'Isaac Sim', 'C/C++'],
     bullets: [
       'Built a wearable 6-DOF leader arm and developed firmware to read joint angles from STS3215 serial-bus servos over half-duplex UART, collecting data to train a humanoid in Isaac Sim.',
-      'Leading VSLAM development using RTAB-Map, an Intel RealSense D435i, and ROS2 for RGB-D localization and 3D mapping, and developing IMU fusion on a GTSAM factor-graph backend.',
+      'Leading VSLAM development using RTAB-Map, an Intel RealSense D455, and ROS2 for RGB-D localization and 3D mapping, and developing IMU fusion on a GTSAM factor-graph backend.',
       'Developed embedded firmware on STM32 microcontrollers, implementing HAL-based USART communication in C/C++ for reliable inter-device data exchange and robotic subsystem coordination.'
     ],
     showcase: {
       src: '/videos/watonomous/vslam.mp4',
       poster: '/videos/watonomous/poster.jpg',
-      title: 'rtabmap · ROS 2 · RealSense D435i',
+      title: 'rtabmap · ROS 2 · RealSense D455',
       alt: 'VSLAM demo at 1.5x speed: the RGB-D point-cloud map and camera trajectory built live, with the tracked visual features in an inset',
       chapters: [
         { time: 0, label: 'Live mapping', thumb: '/videos/watonomous/ch0.jpg' },
