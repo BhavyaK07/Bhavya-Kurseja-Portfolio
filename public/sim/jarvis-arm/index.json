@@ -1,0 +1,29 @@
+{
+ "scene": "scene.json",
+ "runs": [
+  {
+   "slug": "green-in-bowl",
+   "label": "Put the green block in the bowl",
+   "command": "put the green block in the blue bowl",
+   "ok": true
+  },
+  {
+   "slug": "yellow-left",
+   "label": "Move the yellow block to the left",
+   "command": "put the yellow block on the left",
+   "ok": true
+  },
+  {
+   "slug": "stack",
+   "label": "Stack the green block on the yellow one",
+   "command": "put the green block on the yellow block",
+   "ok": true
+  },
+  {
+   "slug": "give-cup",
+   "label": "Hand me the red cup",
+   "command": "give me the red cup",
+   "ok": true
+  }
+ ]
+}

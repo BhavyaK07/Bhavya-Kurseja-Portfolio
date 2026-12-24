@@ -1,0 +1,329 @@
+{
+ "slug": "green-in-bowl",
+ "label": "Put the green block in the bowl",
+ "command": "put the green block in the blue bowl",
+ "agent": "gemini",
+ "perception": "gemini-robotics-er",
+ "fingers": "stock",
+ "fps": 25.0,
+ "frames": 1315,
+ "bodies": 14,
+ "posScale": 10000.0,
+ "quatScale": 32767.0,
+ "duration": 52.6,
+ "claimed_ok": true,
+ "ok": true,
+ "truth": "in the bowl",
+ "summary": "I have placed the green block in the blue bowl.",
+ "events": [
+  {
+   "t": 0.96,
+   "kind": "command",
+   "text": "put the green block in the blue bowl"
+  },
+  {
+   "t": 2.51,
+   "end": 7.02,
+   "kind": "skill",
+   "skill": "scan",
+   "args": {},
+   "ok": true,
+   "message": "see 4 object(s)"
+  },
+  {
+   "t": 7.02,
+   "kind": "view",
+   "view": 0,
+   "query": "*",
+   "found": 4
+  },
+  {
+   "t": 9.52,
+   "end": 24.88,
+   "kind": "skill",
+   "skill": "pick",
+   "args": {
+    "object_id": "obj4"
+   },
+   "ok": true,
+   "message": "holding obj4 (green block)"
+  },
+  {
+   "t": 13.52,
+   "kind": "view",
+   "view": 1,
+   "query": "*",
+   "found": 1
+  },
+  {
+   "t": 18.36,
+   "kind": "view",
+   "view": 2,
+   "query": "*",
+   "found": 2
+  },
+  {
+   "t": 20.46,
+   "kind": "view",
+   "view": 3,
+   "query": "green block",
+   "found": 1
+  },
+  {
+   "t": 26.67,
+   "end": 44.48,
+   "kind": "skill",
+   "skill": "place",
+   "args": {
+    "object_id": "obj2"
+   },
+   "ok": true,
+   "message": "placed obj4 (green block) on obj2 (blue cylinder)"
+  },
+  {
+   "t": 31.26,
+   "kind": "view",
+   "view": 4,
+   "query": "*",
+   "found": 3
+  },
+  {
+   "t": 35.48,
+   "kind": "view",
+   "view": 5,
+   "query": "blue cylinder",
+   "found": 1
+  },
+  {
+   "t": 37.55,
+   "kind": "view",
+   "view": 6,
+   "query": "blue cylinder",
+   "found": 1
+  },
+  {
+   "t": 41.83,
+   "kind": "view",
+   "view": 7,
+   "query": "green block",
+   "found": 1
+  },
+  {
+   "t": 44.48,
+   "kind": "view",
+   "view": 8,
+   "query": "green block",
+   "found": 1
+  },
+  {
+   "t": 45.908,
+   "end": 48.96,
+   "kind": "skill",
+   "skill": "scan",
+   "args": {},
+   "ok": true,
+   "message": "see 4 object(s)"
+  },
+  {
+   "t": 48.96,
+   "kind": "view",
+   "view": 9,
+   "query": "*",
+   "found": 4
+  },
+  {
+   "t": 50.958,
+   "kind": "result",
+   "ok": true,
+   "text": "I have placed the green block in the blue bowl."
+  }
+ ],
+ "views": [
+  {
+   "t": 7.02,
+   "image": "green-in-bowl-view-0.jpg",
+   "query": "*",
+   "width": 640,
+   "height": 480,
+   "detections": [
+    {
+     "label": "yellow block",
+     "u": 52.2,
+     "v": 152.2
+    },
+    {
+     "label": "blue cylinder",
+     "u": 124.2,
+     "v": 324.7
+    },
+    {
+     "label": "red cylinder",
+     "u": 307.2,
+     "v": 273.6
+    },
+    {
+     "label": "green block",
+     "u": 478.1,
+     "v": 153.1
+    }
+   ]
+  },
+  {
+   "t": 13.52,
+   "image": "green-in-bowl-view-1.jpg",
+   "query": "*",
+   "width": 640,
+   "height": 480,
+   "detections": [
+    {
+     "label": "green block",
+     "u": 97.6,
+     "v": 374.9
+    }
+   ]
+  },
+  {
+   "t": 18.36,
+   "image": "green-in-bowl-view-2.jpg",
+   "query": "*",
+   "width": 640,
+   "height": 480,
+   "detections": [
+    {
+     "label": "green block",
+     "u": 345.3,
+     "v": 380.6
+    },
+    {
+     "label": "yellow basket",
+     "u": 300.5,
+     "v": 54.7
+    }
+   ]
+  },
+  {
+   "t": 20.46,
+   "image": "green-in-bowl-view-3.jpg",
+   "query": "green block",
+   "width": 640,
+   "height": 480,
+   "detections": [
+    {
+     "label": "green block",
+     "u": 361.6,
+     "v": 395.5
+    }
+   ]
+  },
+  {
+   "t": 31.26,
+   "image": "green-in-bowl-view-4.jpg",
+   "query": "*",
+   "width": 640,
+   "height": 480,
+   "detections": [
+    {
+     "label": "blue bowl",
+     "u": 145.6,
+     "v": 351.6
+    },
+    {
+     "label": "red cup",
+     "u": 11.5,
+     "v": 234.7
+    },
+    {
+     "label": "dark green block",
+     "u": 349.8,
+     "v": 453.1
+    }
+   ]
+  },
+  {
+   "t": 35.48,
+   "image": "green-in-bowl-view-5.jpg",
+   "query": "blue cylinder",
+   "width": 640,
+   "height": 480,
+   "detections": [
+    {
+     "label": "blue cylinder",
+     "u": 350.1,
+     "v": 329.8
+    }
+   ]
+  },
+  {
+   "t": 37.55,
+   "image": "green-in-bowl-view-6.jpg",
+   "query": "blue cylinder",
+   "width": 640,
+   "height": 480,
+   "detections": [
+    {
+     "label": "blue cylinder",
+     "u": 337.9,
+     "v": 328.3
+    }
+   ]
+  },
+  {
+   "t": 41.83,
+   "image": "green-in-bowl-view-7.jpg",
+   "query": "green block",
+   "width": 640,
+   "height": 480,
+   "detections": [
+    {
+     "label": "green block",
+     "u": 358.4,
+     "v": 376.8
+    }
+   ]
+  },
+  {
+   "t": 44.48,
+   "image": "green-in-bowl-view-8.jpg",
+   "query": "green block",
+   "width": 640,
+   "height": 480,
+   "detections": [
+    {
+     "label": "green block",
+     "u": 115.2,
+     "v": 379.2
+    }
+   ]
+  },
+  {
+   "t": 48.96,
+   "image": "green-in-bowl-view-9.jpg",
+   "query": "*",
+   "width": 640,
+   "height": 480,
+   "detections": [
+    {
+     "label": "yellow block",
+     "u": 52.8,
+     "v": 152.2
+    },
+    {
+     "label": "blue cylinder",
+     "u": 121.6,
+     "v": 324.2
+    },
+    {
+     "label": "green block",
+     "u": 113.3,
+     "v": 384.0
+    },
+    {
+     "label": "red cylinder",
+     "u": 307.2,
+     "v": 274.3
+    }
+   ]
+  }
+ ],
+ "still": "green-in-bowl-still.jpg"
+}

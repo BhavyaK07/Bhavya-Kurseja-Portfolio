@@ -1,29 +1,42 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { FaEnvelope, FaGithub, FaLinkedin } from 'react-icons/fa';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { FaChevronLeft, FaChevronRight, FaCube, FaEnvelope, FaGithub, FaLinkedin, FaPlay, FaTrophy } from 'react-icons/fa';
 import { SiDevpost } from 'react-icons/si';
 import { Project, projects } from '../data/projects';
+import { EMAIL, NEXT_COOP_TERM } from '../data/profile';
+import SystemDiagram from './SystemDiagram';
+import ExperienceShowcase, { FeatureCard, Showcase, ShowcaseFeature } from './ExperienceShowcase';
+import brickeyeLogo from '../assets/logos/brickeye.png';
+import watonomousLogo from '../assets/logos/watonomous.jpg';
+import virtekLogo from '../assets/logos/virtek.png';
+import watonomousHumanoid from '../assets/experience/watonomousHumanoid.jpg';
+import brickeyeSensorPcb from '../assets/experience/brickeyeSensorPcb.png';
 
-interface ProjectsListProps {
-  mode?: 'default' | 'all-projects';
+// The 3D viewer is only needed on project pages that have a model.
+const ModelViewer = lazy(() => import('./ModelViewer'));
+// Interactive MuJoCo replay (three.js + recorded runs); only on project pages that have one.
+const SimReplay = lazy(() => import('./SimReplay'));
+// Hero figure (three.js + a ~1 MB mesh); only loaded on screens wide enough to show it.
+const DitherHumanoid = lazy(() => import('./DitherHumanoid'));
+
+const WIDE_QUERY = '(min-width: 1280px)';
+function useIsWide() {
+  const [isWide, setIsWide] = useState(() => window.matchMedia(WIDE_QUERY).matches);
+  useEffect(() => {
+    const query = window.matchMedia(WIDE_QUERY);
+    const onChange = () => setIsWide(query.matches);
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
+  return isWide;
 }
 
-type ProjectMediaItem = {
-  type: 'image' | 'video';
-  src: string;
-};
+interface ProjectsListProps {
+  /** default = main page, all-projects = full-width tile grid, detail = one project's full-width page */
+  mode?: 'default' | 'all-projects' | 'detail';
+  projectSlug?: string;
+}
 
-type ProjectMediaFit = 'cover' | 'contain' | 'natural';
-
-const getProjectMedia = (project: Project): ProjectMediaItem[] => {
-  const imageSources = project.images && project.images.length > 0 ? project.images : [project.image];
-  const media: ProjectMediaItem[] = imageSources.map((src) => ({ type: 'image', src }));
-
-  if (project.videoUrl) {
-    media.push({ type: 'video', src: project.videoUrl });
-  }
-
-  return media;
-};
+const projectHref = (project: Project) => `#project-${project.slug}`;
 
 const getGithubUrl = (project: Project): string | undefined => {
   return project.githubUrl ?? project.buttons?.find((button) => button.type === 'github')?.url;
@@ -63,7 +76,7 @@ const ProjectExternalLinks: React.FC<{ project: Project; className?: string }> =
           href={link.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="w-11 h-11 flex items-center justify-center bg-dark-bg border border-dark-border text-gray-300 hover:text-accent hover:border-accent transition-colors duration-200 cursor-target"
+          className="icon-btn cursor-target"
           title={link.name}
           aria-label={`Open ${project.title} on ${link.name}`}
         >
@@ -74,777 +87,943 @@ const ProjectExternalLinks: React.FC<{ project: Project; className?: string }> =
   );
 };
 
-const ProjectsList: React.FC<ProjectsListProps> = ({ mode = 'default' }) => {
-  const [projectsView, setProjectsView] = useState<'featured' | 'all' | 'detail'>(
-    mode === 'all-projects' ? 'all' : 'featured'
-  );
-  const [featuredIndex, setFeaturedIndex] = useState(0);
-  const [selectedProjectId, setSelectedProjectId] = useState<number | null>(null);
-  const [selectedMediaIndex, setSelectedMediaIndex] = useState(0);
-  const [isCarouselPaused, setIsCarouselPaused] = useState(false);
-  const [isSlideVisible, setIsSlideVisible] = useState(true);
-  const [isCarouselInView, setIsCarouselInView] = useState(false);
-  const carouselRef = useRef<HTMLDivElement>(null);
-  const detailRef = useRef<HTMLDivElement>(null);
+const BulletList: React.FC<{ items: string[]; className?: string }> = ({ items, className = 'space-y-2' }) => (
+  <ul className={className}>
+    {items.map((item) => (
+      <li key={item} className="text-body text-sm lg:text-base leading-relaxed flex items-start">
+        <span className="text-muted-soft mr-2.5 mt-[2px]">•</span>
+        <span>{item}</span>
+      </li>
+    ))}
+  </ul>
+);
 
-  // Auto-advancing changes the carousel height, which shifts everything below it.
-  // Only autoplay on hover-capable devices (so hover can pause it), when the user
-  // hasn't asked for reduced motion, and only while the carousel is on screen.
-  const canAutoplay = useMemo(
-    () => window.matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').matches,
-    []
-  );
+const TagList: React.FC<{ tags: string[]; className?: string }> = ({ tags, className = '' }) => (
+  <div className={`flex flex-wrap gap-2 ${className}`}>
+    {tags.map((tag) => (
+      <span key={tag} className="pill">
+        {tag}
+      </span>
+    ))}
+  </div>
+);
 
-  const experiences = [
-    {
-      role: 'Quality Assurance',
-      org: 'Virtek Vision International',
-      date: 'Jan 2026 - Apr 2026',
-      location: 'Waterloo, ON',
-      focus: 'Hardware / Software QA',
-      tags: ['Laser Projectors', 'Camera Systems', 'Local AI Vision Models', 'Desktop App', 'Web App', 'Python', 'PowerShell'],
-      bullets: [
-        'Executed 1,200+ manual regression tests across laser projectors, camera systems running local AI vision models, desktop software, and web applications.',
-        'Verified 90+ software and hardware defects across two full validation cycles.',
-        'Built 30+ reusable Python and PowerShell automation scripts to convert manual QA workflows into repeatable internal test tools.'
+const SectionHeading: React.FC<{ id?: string; as?: 'h1' | 'h2'; children: React.ReactNode; className?: string }> = ({
+  id,
+  as: Tag = 'h2',
+  children,
+  className = ''
+}) => (
+  <div id={id} className={`scroll-mt-8 border-b border-dark-border pb-5 ${className}`}>
+    <Tag className="text-display-sm lg:text-display-md font-medium text-ink">{children}</Tag>
+  </div>
+);
+
+interface ExperienceMedia {
+  type?: 'image' | 'video';
+  src: string;
+  alt: string;
+  /** Still frame shown before a video plays. */
+  poster?: string;
+}
+
+interface Experience {
+  role: string;
+  org: string;
+  logo: string;
+  date: string;
+  location: string;
+  focus: string;
+  tags: string[];
+  bullets: string[];
+  /** A large framed demo recording with chapters, shown in place of small thumbnails. */
+  showcase?: Showcase;
+  /** Image + write-up cards shown under the showcase (hardware, photos). */
+  features?: ShowcaseFeature[];
+}
+
+const experiences: Experience[] = [
+  {
+    role: 'Product Hardware Engineer',
+    org: 'Brickeye',
+    logo: brickeyeLogo,
+    date: 'Sept 2026 - Dec 2026',
+    location: 'North York, ON',
+    focus: 'IoT Hardware / Firmware',
+    tags: ['LoRaWAN', 'ChirpStack', 'ThingsBoard', 'IoT Telemetry', 'KiCAD', 'PCB Design', 'C++', 'ARM Cortex-M0'],
+    bullets: [
+      'Own an end-to-end LoRaWAN monitoring platform, from sensor to gateway to live 3D dashboard, tracking real-time telemetry from 100+ sensors across active construction sites and residential homes at a 100% packet delivery ratio (PDR).',
+      'Designed a prototype temperature/humidity sensor PCB in KiCAD and wrote C++ firmware for its ARM Cortex-M0 data logger.',
+      'Characterized sensor response to water exposure, testing detection behaviour to validate performance for leak monitoring.'
+    ],
+    showcase: {
+      src: '/videos/brickeye/platform.mp4',
+      poster: '/videos/brickeye/poster.jpg',
+      title: 'LoRaWAN monitoring platform · live',
+      alt: 'Demo of the LoRaWAN monitoring platform: drilling down from a portfolio of sites to a 3D site model, an exploded building, a floor plan and a live leak sensor with its telemetry',
+      chapters: [
+        { time: 0, label: 'Portfolio', thumb: '/videos/brickeye/ch0.jpg' },
+        { time: 2.85, label: '3D site model', thumb: '/videos/brickeye/ch1.jpg' },
+        { time: 9.3, label: 'Building floors', thumb: '/videos/brickeye/ch2.jpg' },
+        { time: 12.3, label: 'Floor plan', thumb: '/videos/brickeye/ch3.jpg' },
+        { time: 16.45, label: 'Live telemetry', thumb: '/videos/brickeye/ch4.jpg' },
+        { time: 19.75, label: 'Device details', thumb: '/videos/brickeye/ch5.jpg' }
       ]
     },
-    {
-      role: 'Humanoid Perception & Embedded Systems Team',
-      org: 'Watonomous',
-      date: 'Jan 2026 - Present',
-      location: 'Waterloo, ON',
-      focus: 'Robotics Perception / Embedded Systems',
-      tags: ['ROS2', 'VSLAM', 'Intel RealSense D455', 'RGB-D', 'IMU', 'IR Sensors', 'STM32', 'C/C++', 'STM32 HAL', 'USART2'],
-      bullets: [
-        'Implementing VSLAM with an Intel RealSense D455 using ROS2, utilizing RGB-D and IMU data streams for localization and 3D map generation.',
-        'Integrating camera and IR sensor fusion pipelines to enhance obstacle detection, navigation accuracy, and robustness in complex environments.',
-        'Developed embedded firmware on STM32 microcontrollers, implementing HAL-based USART2 communication in C/C++ for reliable inter-device data exchange and robotic subsystem coordination.'
+    features: [
+      {
+        image: brickeyeSensorPcb,
+        alt: 'KiCad layout of the prototype temperature/humidity sensor board',
+        eyebrow: 'Hardware · KiCad',
+        title: 'Temperature / humidity sensor PCB',
+        description:
+          'A prototype I²C sensor board I designed in KiCad, read by the ARM Cortex-M0 data logger I wrote the C++ firmware for.',
+        fit: 'contain',
+        background: '#001023',
+        aspect: 733 / 753,
+        hotspots: [
+          { x: 36.2, y: 63.7, label: 'U1 · Sensirion SHT45', detail: 'Temperature and humidity sensor on I²C' },
+          { x: 46.4, y: 73.7, label: 'FL1 · SF2 filter cap', detail: 'Membrane cap that shields the sensor from water and dust' },
+          { x: 35.9, y: 32.5, label: 'J1 · I²C connector', detail: '4 pins: GND, 3.3 V, SDA, SCL' },
+          { x: 60.0, y: 28.2, label: 'R1 · SDA pull-up', detail: 'Pulls the data line up to 3.3 V' },
+          { x: 60.0, y: 55.5, label: 'R2 · SCL pull-up', detail: 'Pulls the clock line up to 3.3 V' }
+        ]
+      }
+    ]
+  },
+  {
+    role: 'Humanoid Perception and Firmware Developer',
+    org: 'Watonomous',
+    logo: watonomousLogo,
+    date: 'Jan 2026 - Present',
+    location: 'Waterloo, ON',
+    focus: 'Robotics Perception / Firmware',
+    tags: ['ROS2', 'VSLAM', 'RTAB-Map', 'GTSAM', 'Isaac Sim', 'C/C++'],
+    bullets: [
+      'Built a wearable 6-DOF leader arm and developed firmware to read joint angles from STS3215 serial-bus servos over half-duplex UART, collecting data to train a humanoid in Isaac Sim.',
+      'Leading VSLAM development using RTAB-Map, an Intel RealSense D455, and ROS2 for RGB-D localization and 3D mapping, and developing IMU fusion on a GTSAM factor-graph backend.',
+      'Developed embedded firmware on STM32 microcontrollers, implementing HAL-based USART communication in C/C++ for reliable inter-device data exchange and robotic subsystem coordination.'
+    ],
+    showcase: {
+      src: '/videos/watonomous/vslam.mp4',
+      poster: '/videos/watonomous/poster.jpg',
+      title: 'rtabmap · ROS 2 · RealSense D455',
+      alt: 'VSLAM demo at 1.5x speed: the RGB-D point-cloud map and camera trajectory built live, with the tracked visual features in an inset',
+      chapters: [
+        { time: 0, label: 'Live mapping', thumb: '/videos/watonomous/ch0.jpg' },
+        { time: 5.85, label: 'Feature tracking', thumb: '/videos/watonomous/ch1.jpg' },
+        { time: 11.05, label: 'Trajectory', thumb: '/videos/watonomous/ch2.jpg' }
       ]
     },
-    {
-      role: 'Data Management Member',
-      org: 'Bluevale Electric Car Team',
-      date: 'Sept 2022 - June 2025',
-      location: 'Waterloo, ON',
-      focus: 'Vehicle Telemetry',
-      tags: ['Raspberry Pi', 'Python', 'PubNub', 'Telemetry', 'Multithreading', 'Electric Vehicle'],
-      bullets: [
-        'Engineered a Raspberry Pi telemetry system for a custom team-built electric car, improving communication efficiency 30x through better data handling, faster driver feedback, and tighter system integration.',
-        'Built a multi-threaded Python + PubNub telemetry architecture reaching 99% data accuracy across vehicle data including battery voltage, current draw, speed, race time, amp-hours consumed, discharge data, motor power, and E-stop power state.',
-        'Created a system architecture diagram to document how vehicle telemetry components worked together.'
-      ]
-    }
-  ];
+    features: [
+      {
+        image: watonomousHumanoid,
+        alt: 'WATonomous humanoid robot standing on its support gantry in the team workshop',
+        eyebrow: 'Platform',
+        title: 'WATonomous humanoid',
+        description:
+          'The humanoid my perception and firmware work is for, on its support gantry in the team workshop.',
+        fit: 'cover',
+        aspect: 4 / 3,
+        focus: '50% 53%'
+      }
+    ]
+  },
+  {
+    role: 'Quality Assurance',
+    org: 'Virtek Vision International',
+    logo: virtekLogo,
+    date: 'Jan 2026 - Apr 2026',
+    location: 'Waterloo, ON',
+    focus: 'Hardware / Software QA',
+    tags: ['Laser Projectors', 'AI Vision Systems', 'Python', 'PowerShell', 'JIRA', 'Bitbucket'],
+    bullets: [
+      'Executed 1,200+ regression tests across laser projectors, camera systems running local AI vision models, desktop software, and web applications over two full validation cycles.',
+      'Identified 90+ software and hardware defects in collaboration with developers using JIRA, Git, and Bitbucket.',
+      'Developed 30+ reusable Python and PowerShell QA automation scripts for regression and validation testing, reducing human error and saving an estimated 8-12 hours per regression cycle.'
+    ]
+  }
+];
 
-  const skillGroups = [
-    {
-      title: 'Programming',
-      skills: ['C++', 'Python', 'PowerShell', 'Arduino']
-    },
-    {
-      title: 'Embedded & Hardware',
-      skills: ['STM32 HAL', 'USART2', 'ESP32', 'Raspberry Pi', 'Serial Communication', 'Low-level Drivers']
-    },
-    {
-      title: 'Software & Tools',
-      skills: ['Git', 'OpenCV', 'Firebase', 'React', 'SolidWorks', 'AutoCAD']
-    },
-    {
-      title: 'Manufacturing',
-      skills: ['Soldering', 'Bandsaw', 'Drill Press', 'Milling Machine', 'Lathe']
-    }
-  ];
+const skillGroups = [
+  {
+    title: 'Programming',
+    skills: ['C/C++', 'Python', 'JavaScript', 'PowerShell']
+  },
+  {
+    title: 'Embedded & Hardware',
+    skills: ['STM32 HAL', 'ESP32', 'Arduino', 'Raspberry Pi', 'UART / Serial', 'PCB Design', 'LoRaWAN']
+  },
+  {
+    title: 'Robotics & Vision',
+    skills: ['ROS2', 'RTAB-Map', 'GTSAM', 'Isaac Sim', 'Foxglove', 'OpenCV', 'MediaPipe', 'YOLOv8', 'PyTorch']
+  },
+  {
+    title: 'CAD & Tools',
+    skills: ['SolidWorks', 'KiCAD', 'AutoCAD', 'Git', 'Docker', 'JIRA']
+  },
+  {
+    title: 'Manufacturing',
+    skills: ['Soldering', 'Bandsaw', 'Drill Press', 'Milling Machine', 'Lathe']
+  }
+];
 
-  const skillHoverColors = [
-    { bg: 'rgba(37, 99, 235, 0.25)', border: '#3b82f6', text: '#bfdbfe', shadow: 'rgba(59, 130, 246, 0.28)' },
-    { bg: 'rgba(22, 163, 74, 0.22)', border: '#22c55e', text: '#bbf7d0', shadow: 'rgba(34, 197, 94, 0.24)' },
-    { bg: 'rgba(217, 119, 6, 0.23)', border: '#f59e0b', text: '#fde68a', shadow: 'rgba(245, 158, 11, 0.24)' },
-    { bg: 'rgba(124, 58, 237, 0.24)', border: '#8b5cf6', text: '#ddd6fe', shadow: 'rgba(139, 92, 246, 0.24)' },
-    { bg: 'rgba(219, 39, 119, 0.22)', border: '#ec4899', text: '#fbcfe8', shadow: 'rgba(236, 72, 153, 0.22)' },
-    { bg: 'rgba(14, 165, 233, 0.23)', border: '#38bdf8', text: '#bae6fd', shadow: 'rgba(56, 189, 248, 0.23)' },
-    { bg: 'rgba(20, 184, 166, 0.22)', border: '#2dd4bf', text: '#99f6e4', shadow: 'rgba(45, 212, 191, 0.22)' },
-    { bg: 'rgba(239, 68, 68, 0.22)', border: '#f87171', text: '#fecaca', shadow: 'rgba(248, 113, 113, 0.22)' },
-    { bg: 'rgba(132, 204, 22, 0.20)', border: '#a3e635', text: '#d9f99d', shadow: 'rgba(163, 230, 53, 0.20)' },
-    { bg: 'rgba(6, 182, 212, 0.22)', border: '#22d3ee', text: '#a5f3fc', shadow: 'rgba(34, 211, 238, 0.22)' },
-    { bg: 'rgba(168, 85, 247, 0.22)', border: '#c084fc', text: '#e9d5ff', shadow: 'rgba(192, 132, 252, 0.22)' },
-    { bg: 'rgba(244, 63, 94, 0.22)', border: '#fb7185', text: '#fecdd3', shadow: 'rgba(251, 113, 133, 0.22)' },
-    { bg: 'rgba(99, 102, 241, 0.24)', border: '#818cf8', text: '#c7d2fe', shadow: 'rgba(129, 140, 248, 0.24)' },
-    { bg: 'rgba(234, 88, 12, 0.22)', border: '#fb923c', text: '#fed7aa', shadow: 'rgba(251, 146, 60, 0.22)' }
-  ];
+const focusTiles = [
+  { title: 'Perception & SLAM', detail: 'RTAB-Map VSLAM, RealSense D455, GTSAM IMU fusion' },
+  { title: 'Computer Vision', detail: 'PyTorch CNNs, OpenCV, YOLOv8, MediaPipe' },
+  { title: 'Robot Integration', detail: '5-DOF arm, 6-DOF leader arm, Isaac Sim' },
+  { title: 'Embedded Firmware', detail: 'STM32 HAL, half-duplex UART servo bus, ESP32' }
+];
 
-  const skillHoverColorByName = new Map(
-    skillGroups
-      .flatMap((group) => group.skills)
-      .map((skill, index) => [skill, skillHoverColors[index % skillHoverColors.length]])
+const contactLinks = [
+  {
+    label: 'LinkedIn',
+    href: 'https://www.linkedin.com/in/bhavyakurseja/',
+    icon: <FaLinkedin className="w-4 h-4" />
+  },
+  {
+    label: 'GitHub',
+    href: 'https://github.com/BhavyaK07',
+    icon: <FaGithub className="w-4 h-4" />
+  }
+];
+
+const emailHref = `mailto:${EMAIL}?subject=Embedded%20Robotics%20%2F%20Computer%20Vision%20Opportunity&body=Hi%20Bhavya%2C%0A%0AI%20came%20across%20your%20portfolio%20and%20wanted%20to%20reach%20out%20about...`;
+
+const featuredProjects = projects.filter((project) => project.featured !== false);
+const cardId = (project: Project) => `project-card-${project.slug}`;
+
+// Remembers the last project page opened, so going back to All Projects lands on that tile.
+let lastViewedProjectSlug: string | null = null;
+
+/** Project image framed per its type: photos fill the frame, logos sit on their own background. */
+const ProjectImage: React.FC<{
+  project: Project;
+  src?: string;
+  lazy?: boolean;
+  className?: string;
+  /** Use project.tallImage on large screens (the featured card's tall image panel). */
+  tall?: boolean;
+  /** Show the whole photo (no crop) over a blurred copy of itself, for the wide detail slides. */
+  whole?: boolean;
+}> = ({ project, src = project.image, lazy = false, className = '', tall = false, whole = false }) => {
+  const contain = project.imageFit === 'contain';
+  if (whole && !contain) {
+    return (
+      <div className={`relative flex items-center justify-center overflow-hidden bg-black ${className}`}>
+        <img
+          src={src}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full scale-110 object-cover opacity-40 blur-2xl"
+        />
+        <img src={src} alt={project.title} decoding="async" className="relative h-full w-full object-contain" />
+      </div>
+    );
+  }
+  const tallSrc = tall && !contain ? project.tallImage : undefined;
+  const img = (
+    <img
+      src={src}
+      alt={project.title}
+      loading={lazy ? 'lazy' : undefined}
+      decoding="async"
+      className={
+        contain
+          ? 'max-h-full max-w-full object-contain'
+          : `h-full w-full object-cover ${tallSrc ? 'lg:object-top' : ''}`
+      }
+    />
   );
-
-  const focusTiles = [
-    { title: 'Embedded Robotics', detail: 'Physical systems, sensors, and control' },
-    { title: 'Computer Vision', detail: 'AI models connected to real hardware' },
-    { title: 'Firmware + Control', detail: 'C/C++, serial comms, and device logic' },
-    { title: 'Hardware Integration', detail: 'Mechanical, electrical, and software builds' }
-  ];
-
-  const currentMomentum = [
-    'Building embedded systems experience through QA and firmware-focused work in Waterloo teams.',
-    'Actively expanding robotics integration projects across sensing, control, and automation workflows.',
-    'Open to co-op opportunities where hardware and software engineering intersect.'
-  ];
-
-  const contactLinks = [
-    {
-      label: 'LinkedIn',
-      href: 'https://www.linkedin.com/in/bhavyakurseja/',
-      icon: <FaLinkedin className="w-4 h-4" />
-    },
-    {
-      label: 'GitHub',
-      href: 'https://github.com/BhavyaK07',
-      icon: <FaGithub className="w-4 h-4" />
-    }
-  ];
-
-  const emailHref = 'mailto:bdkurseja@gmail.com?subject=Embedded%20Robotics%20%2F%20Computer%20Vision%20Opportunity&body=Hi%20Bhavya%2C%0A%0AI%20came%20across%20your%20portfolio%20and%20wanted%20to%20reach%20out%20about...';
-
-  const selectedProject = useMemo(
-    () => projects.find((project) => project.id === selectedProjectId) ?? null,
-    [selectedProjectId]
+  return (
+    <div
+      className={`flex items-center justify-center overflow-hidden ${contain ? 'p-6' : ''} ${className}`}
+      style={{ backgroundColor: contain ? project.imageBg ?? '#000000' : '#000000' }}
+    >
+      {tallSrc ? (
+        <picture className="block h-full w-full">
+          <source media="(min-width: 1024px)" srcSet={tallSrc} />
+          {img}
+        </picture>
+      ) : (
+        img
+      )}
+    </div>
   );
+};
 
-  const featuredProjects = useMemo(
-    () => projects.filter((project) => project.featured !== false),
-    []
-  );
+const canHover = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
-  const featuredProject = featuredProjects[featuredIndex] ?? featuredProjects[0];
+const CaptionTrack: React.FC<{ project: Project }> = ({ project }) =>
+  project.captionsUrl ? <track kind="captions" src={project.captionsUrl} srcLang="en" label="English" default /> : null;
+
+/**
+ * Card image that plays the project's demo clip while the card is hovered (mouse only).
+ * The video isn't downloaded until the first hover.
+ */
+const ProjectPreview: React.FC<{
+  project: Project;
+  playing: boolean;
+  lazy?: boolean;
+  className?: string;
+  tall?: boolean;
+}> = ({ project, playing, lazy = false, className = '', tall = false }) => {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    setProjectsView(mode === 'all-projects' ? 'all' : 'featured');
-    if (mode === 'all-projects') {
-      setSelectedProjectId(null);
-      setSelectedMediaIndex(0);
-      // The #all-projects target doesn't exist until after this render, so the
-      // browser can't scroll to it natively; start the page from the top.
+    if (!project.videoUrl) return;
+    if (playing && !loaded) {
+      setLoaded(true);
+      return;
+    }
+    const video = videoRef.current;
+    if (!video) return;
+    if (playing) {
+      video.currentTime = 0;
+      video.play().catch(() => {});
+    } else {
+      video.pause();
+      setVisible(false);
+    }
+  }, [playing, loaded, project.videoUrl]);
+
+  return (
+    <div className={`relative overflow-hidden ${className}`}>
+      <ProjectImage project={project} lazy={lazy} tall={tall} className="absolute inset-0" />
+      {project.videoUrl && loaded && (
+        <video
+          ref={videoRef}
+          src={project.videoUrl}
+          muted
+          loop
+          playsInline
+          onPlaying={() => setVisible(true)}
+          className={`absolute inset-0 h-full w-full object-cover bg-black transition-opacity duration-300 ${
+            visible ? 'opacity-100' : 'opacity-0'
+          }`}
+        >
+          <CaptionTrack project={project} />
+        </video>
+      )}
+      {project.sim && !project.videoUrl && (
+        <span className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-black/70 px-2.5 py-1 text-xs font-medium text-white">
+          <FaCube className="h-2.5 w-2.5" aria-hidden="true" />
+          Interactive sim
+        </span>
+      )}
+      {project.videoUrl && (
+        <span
+          className={`absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-black/70 px-2.5 py-1 text-xs font-medium text-white transition-opacity duration-300 ${
+            visible ? 'opacity-0' : 'opacity-100'
+          }`}
+        >
+          <FaPlay className="h-2.5 w-2.5" aria-hidden="true" />
+          Video
+        </span>
+      )}
+    </div>
+  );
+};
+
+const ProjectsList: React.FC<ProjectsListProps> = ({ mode = 'default', projectSlug }) => {
+  const isWide = useIsWide();
+  const [mediaTab, setMediaTab] = useState<number | 'model' | 'sim'>(0);
+  const [hoveredSlug, setHoveredSlug] = useState<string | null>(null);
+  const [lightbox, setLightbox] = useState<ExperienceMedia | null>(null);
+
+  useEffect(() => {
+    if (!lightbox) return;
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setLightbox(null);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [lightbox]);
+  const hoverHandlers = (project: Project) =>
+    project.videoUrl
+      ? {
+          onMouseEnter: () => canHover() && setHoveredSlug(project.slug),
+          onMouseLeave: () => setHoveredSlug((slug) => (slug === project.slug ? null : slug))
+        }
+      : {};
+
+  const selectedProject = projects.find((project) => project.slug === projectSlug) ?? null;
+
+  // Full-width pages start at the top (the browser can't do this itself because the
+  // hash target doesn't exist until after render). Returning to All Projects from a
+  // project lands on that project's tile instead.
+  useEffect(() => {
+    // Projects with an interactive sim open on it; the rest on their first photo.
+    setMediaTab(mode === 'detail' && projects.find((p) => p.slug === projectSlug)?.sim ? 'sim' : 0);
+    if (mode === 'detail') {
       window.scrollTo(0, 0);
+      lastViewedProjectSlug = projectSlug ?? null;
+    } else if (mode === 'all-projects') {
+      const returnTile = lastViewedProjectSlug ? document.getElementById(`project-card-${lastViewedProjectSlug}`) : null;
+      lastViewedProjectSlug = null;
+      if (returnTile) {
+        returnTile.scrollIntoView({ block: 'center' });
+      } else {
+        window.scrollTo(0, 0);
+      }
     }
-  }, [mode]);
-
-  // Bring the detail view into view when it opens; otherwise the user is left
-  // at the scroll position of the card they clicked, mid-way through the detail.
-  useEffect(() => {
-    if (projectsView !== 'detail') return;
-    detailRef.current?.scrollIntoView({ block: 'start' });
-  }, [projectsView, selectedProjectId]);
+  }, [mode, projectSlug]);
 
   useEffect(() => {
-    const node = carouselRef.current;
-    if (!node || !('IntersectionObserver' in window)) return;
-    const observer = new IntersectionObserver(([entry]) => setIsCarouselInView(entry.isIntersecting));
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [projectsView, mode]);
+    if (mode !== 'default') return;
 
-  useEffect(() => {
-    setIsSlideVisible(false);
-    const frameId = window.requestAnimationFrame(() => {
-      setIsSlideVisible(true);
-    });
+    const scrollToCurrentHash = () => {
+      const hash = window.location.hash.replace('#', '');
+      if (hash === 'top') {
+        window.scrollTo(0, 0);
+        return;
+      }
+      if (!['projects', 'experience', 'skills'].includes(hash)) return;
 
-    return () => window.cancelAnimationFrame(frameId);
-  }, [featuredIndex]);
-
-  useEffect(() => {
-    if (projectsView !== 'featured' || mode === 'all-projects' || isCarouselPaused) return;
-    if (!canAutoplay || !isCarouselInView) return;
-
-    if (featuredProjects.length <= 1) return;
-
-    const intervalId = window.setInterval(() => {
-      setFeaturedIndex((prev) => (prev + 1) % featuredProjects.length);
-    }, 5000);
-
-    return () => window.clearInterval(intervalId);
-  }, [canAutoplay, featuredProjects.length, isCarouselInView, isCarouselPaused, mode, projectsView]);
-
-  useEffect(() => {
-    if (featuredProjects.length === 0) return;
-    setFeaturedIndex((prev) => prev % featuredProjects.length);
-  }, [featuredProjects.length]);
-
-  const scrollToCurrentHash = () => {
-    const hash = window.location.hash.replace('#', '');
-    if (!['projects', 'experience', 'skills'].includes(hash)) return;
-
-    window.requestAnimationFrame(() => {
-      document.getElementById(hash)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
-  };
-
-  useEffect(() => {
-    if (mode === 'all-projects') return;
+      window.requestAnimationFrame(() => {
+        document.getElementById(hash)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    };
 
     scrollToCurrentHash();
     window.addEventListener('hashchange', scrollToCurrentHash);
-
     return () => window.removeEventListener('hashchange', scrollToCurrentHash);
   }, [mode]);
 
-  const openProjectDetail = (projectId: number) => {
-    setSelectedProjectId(projectId);
-    setSelectedMediaIndex(0);
-    setProjectsView('detail');
-  };
-
-  const renderMediaByIndex = (
-    project: Project,
-    mediaIndex: number,
-    withControls = true,
-    fit: ProjectMediaFit = 'cover'
-  ) => {
-    const mediaItems = getProjectMedia(project);
-    const mediaItem = mediaItems[mediaIndex] ?? mediaItems[0];
-
-    if (!mediaItem) return null;
-
-    const mediaClassName =
-      fit === 'cover'
-        ? 'w-full h-full object-cover'
-        : fit === 'contain'
-          ? 'w-full h-full object-contain'
-          : 'max-w-full h-auto max-h-[520px] object-contain mx-auto';
-
-    if (mediaItem.type === 'video') {
-      return (
-        <video
-          src={mediaItem.src}
-          controls={withControls}
-          muted={!withControls}
-          playsInline
-          className={`${mediaClassName} bg-black`}
-        />
-      );
-    }
-
-    return (
-      <img
-        src={mediaItem.src}
-        alt={project.title}
-        className={mediaClassName}
-      />
-    );
-  };
-
   const renderFeaturedProjects = () => (
-    <div className="mt-8">
-      <div
-        ref={carouselRef}
-        className="bg-dark-card/70 backdrop-blur-sm border border-dark-border rounded-2xl overflow-hidden"
-        onMouseEnter={() => setIsCarouselPaused(true)}
-        onMouseLeave={() => setIsCarouselPaused(false)}
-      >
-        <div
-          className={`grid grid-cols-1 lg:grid-cols-2 transition-all duration-500 ease-out ${
-            isSlideVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'
-          }`}
-          key={featuredProject.id}
+    <div className="mt-8 space-y-6">
+      {featuredProjects.map((project, index) => (
+        <article
+          key={project.id}
+          className="card card-hover overflow-hidden"
+          {...hoverHandlers(project)}
         >
-          <div className="relative aspect-[4/3] lg:aspect-auto lg:h-full min-h-[280px] bg-dark-bg flex items-center justify-center overflow-hidden p-4">
-            {renderMediaByIndex(featuredProject, 0, false, 'contain')}
-            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-4 flex items-center justify-between">
-              <p className="text-sm text-gray-200">
-                Featured Project {featuredIndex + 1} / {featuredProjects.length}
-              </p>
-              {featuredProject.videoUrl && (
-                <span className="text-xs uppercase tracking-[0.2em] text-accent">Video</span>
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+            <a
+              href={projectHref(project)}
+              tabIndex={-1}
+              aria-hidden="true"
+              className={`block cursor-target ${index % 2 === 1 ? 'lg:order-2' : ''}`}
+            >
+              <ProjectPreview
+                project={project}
+                playing={hoveredSlug === project.slug}
+                lazy={index > 0}
+                tall
+                className="aspect-[4/3] lg:aspect-auto lg:h-full lg:min-h-[340px]"
+              />
+            </a>
+
+            <div className="p-6 lg:p-8 flex flex-col">
+              {project.award && (
+                <p className="award-pill mb-4">
+                  <FaTrophy className="h-3 w-3" aria-hidden="true" />
+                  {project.award}
+                </p>
               )}
-            </div>
-          </div>
+              <a href={projectHref(project)} className="cursor-target">
+                <h3 className="text-2xl font-medium tracking-tight text-ink mb-3 hover:text-accent transition-colors duration-150">
+                  {project.title}
+                </h3>
+              </a>
+              <p className="text-body leading-relaxed mb-5">{project.description}</p>
 
-          <div className="p-6 lg:p-8 flex flex-col justify-between">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.25em] text-accent mb-3">
-                Featured
-              </p>
-              <h3 className="text-2xl font-bold text-white mb-4">{featuredProject.title}</h3>
-              <p className="text-gray-300 leading-relaxed mb-5">{featuredProject.description}</p>
-
-              {featuredProject.highlights && featuredProject.highlights.length > 0 && (
-                <ul className="space-y-2 mb-6">
-                  {featuredProject.highlights.slice(0, 3).map((highlight) => (
-                    <li key={highlight} className="text-gray-300 text-sm lg:text-base leading-relaxed flex items-start">
-                      <span className="text-accent mr-2 mt-[2px]">•</span>
-                      <span>{highlight}</span>
-                    </li>
-                  ))}
-                </ul>
+              {project.highlights && project.highlights.length > 0 && (
+                <BulletList
+                  items={project.highlights.filter((highlight) => !highlight.startsWith('Awarded')).slice(0, 2)}
+                  className="space-y-2 mb-6"
+                />
               )}
 
-              <div className="flex flex-wrap gap-2">
-                {featuredProject.technologies.map((tech) => (
-                  <span
-                    key={tech}
-                    className="bg-dark-bg border border-dark-border text-gray-300 px-2 py-1 text-xs font-mono"
-                  >
-                    {tech}
-                  </span>
-                ))}
+              <TagList tags={project.technologies.slice(0, 6)} />
+
+              <div className="mt-auto pt-6 flex flex-wrap items-center gap-3">
+                <a href={projectHref(project)} className="btn-primary cursor-target">
+                  How it works
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                  </svg>
+                </a>
+                <ProjectExternalLinks project={project} />
               </div>
             </div>
-
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <button
-                onClick={() => openProjectDetail(featuredProject.id)}
-                className="bg-accent hover:bg-accent/80 text-white font-semibold py-2 px-4 transition-colors duration-200 cursor-target"
-              >
-                View Project Details
-              </button>
-              <ProjectExternalLinks project={featuredProject} />
-            </div>
           </div>
-        </div>
+        </article>
+      ))}
 
-        <div className="border-t border-dark-border p-4 flex items-center justify-between">
-          <button
-            onClick={() => setFeaturedIndex((prev) => (prev - 1 + featuredProjects.length) % featuredProjects.length)}
-            className="bg-dark-bg border border-dark-border hover:border-accent text-gray-200 py-2 px-3 transition-colors duration-200 cursor-target"
+      <div className="flex justify-end">
+        <a href="#all-projects" className="btn-secondary cursor-target">
+          View all {projects.length} projects
+          <svg
+            className="w-4 h-4"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
           >
-            Prev
-          </button>
-          <div className="flex items-center gap-2">
-            {featuredProjects.map((project, index) => (
-              <button
-                key={project.id}
-                onClick={() => setFeaturedIndex(index)}
-                className={`h-2.5 w-8 transition-colors duration-200 ${
-                  index === featuredIndex ? 'bg-accent' : 'bg-dark-border hover:bg-gray-500'
-                }`}
-                aria-label={`Go to featured project ${index + 1}`}
-              />
-            ))}
-          </div>
-          <button
-            onClick={() => setFeaturedIndex((prev) => (prev + 1) % featuredProjects.length)}
-            className="bg-dark-bg border border-dark-border hover:border-accent text-gray-200 py-2 px-3 transition-colors duration-200 cursor-target"
-          >
-            Next
-          </button>
-        </div>
-      </div>
-
-      <div className="mt-4 flex justify-end">
-        <button
-          onClick={() => {
-            window.location.hash = 'all-projects';
-          }}
-          className="group relative overflow-hidden bg-gradient-to-r from-accent via-blue-500 to-indigo-500 text-white font-semibold py-2.5 px-5 transition-all duration-300 cursor-target shadow-[0_0_0_1px_rgba(255,255,255,0.12),0_0_24px_rgba(59,130,246,0.35)] hover:shadow-[0_0_0_1px_rgba(255,255,255,0.25),0_0_34px_rgba(59,130,246,0.55)] hover:-translate-y-0.5"
-        >
-          <span className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 bg-gradient-to-r from-white/10 via-transparent to-white/10" />
-          <span className="relative z-10 inline-flex items-center gap-2">
-            View More Projects
-            <svg
-              className="w-4 h-4 transition-transform duration-300 group-hover:translate-x-1"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-            </svg>
-          </span>
-        </button>
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+          </svg>
+        </a>
       </div>
     </div>
   );
 
   const renderProjectTiles = () => (
-    <div className="mt-8">
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {projects.map((project) => (
-          <div
-            key={project.id}
-            className="text-left bg-dark-card/70 backdrop-blur-sm border border-dark-border rounded-2xl overflow-hidden hover:border-accent/50 transition-colors duration-200"
-          >
-            <button onClick={() => openProjectDetail(project.id)} className="w-full cursor-target">
-              <div className="aspect-[4/3] bg-dark-bg flex items-center justify-center p-4 overflow-hidden">
-                {renderMediaByIndex(project, 0, false, 'contain')}
-              </div>
-            </button>
-            <div className="p-5">
-              <button onClick={() => openProjectDetail(project.id)} className="text-left cursor-target">
-                <h3 className="text-lg font-bold text-white mb-3">{project.title}</h3>
-              </button>
-              <p className="text-sm leading-relaxed text-gray-400 mb-4">
-                {project.description}
+    <div className="mt-8 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+      {projects.map((project) => (
+        <div
+          key={project.id}
+          id={cardId(project)}
+          className="card card-hover flex flex-col overflow-hidden"
+          {...hoverHandlers(project)}
+        >
+          <a href={projectHref(project)} className="block cursor-target overflow-hidden" tabIndex={-1} aria-hidden="true">
+            <ProjectPreview
+              project={project}
+              playing={hoveredSlug === project.slug}
+              lazy
+              className="aspect-[16/10]"
+            />
+          </a>
+          <div className="p-6 flex flex-1 flex-col">
+            {project.award && (
+              <p className="award-pill mb-3">
+                <FaTrophy className="h-3 w-3" aria-hidden="true" />
+                {project.award}
               </p>
-              <div className="flex flex-wrap gap-2">
-                {project.technologies.map((tech) => (
-                  <span
-                    key={`${project.id}-${tech}`}
-                    className="bg-dark-bg border border-dark-border text-gray-300 px-2 py-1 text-xs font-mono rounded-full"
-                  >
-                    {tech}
-                  </span>
-                ))}
-              </div>
-              <ProjectExternalLinks project={project} className="mt-5" />
-            </div>
+            )}
+            <a href={projectHref(project)} className="block cursor-target">
+              <h3 className="text-lg font-medium tracking-tight text-ink mb-3 hover:text-accent transition-colors duration-150">
+                {project.title}
+              </h3>
+            </a>
+            <p className="text-sm leading-relaxed text-muted mb-4">{project.description}</p>
+            <TagList tags={project.technologies.slice(0, 5)} />
+            <ProjectExternalLinks project={project} className="mt-auto pt-5" />
           </div>
-        ))}
-      </div>
+        </div>
+      ))}
     </div>
   );
 
-  const renderProjectDetail = () => {
-    if (!selectedProject) return null;
+  const renderProjectDetail = (project: Project) => {
+    const images = project.images && project.images.length > 0 ? project.images : [project.image];
+    // Photos then the video, browsed with arrows; the 3D model stays a separate tab.
+    const slideCount = images.length + (project.videoUrl ? 1 : 0);
+    const slide = typeof mediaTab === 'number' ? mediaTab : 0;
+    const isVideo = Boolean(project.videoUrl) && mediaTab === images.length;
+    const goTo = (index: number) => setMediaTab((index + slideCount) % slideCount);
+    const tabs: { key: number | 'model' | 'sim'; label: string }[] = [
+      ...(project.sim ? [{ key: 'sim' as const, label: 'Interactive Sim' }] : []),
+      { key: 0, label: project.videoUrl ? 'Photos & Video' : 'Photos' },
+      ...(project.model ? [{ key: 'model' as const, label: '3D Model' }] : [])
+    ];
+    const arrowClass =
+      'absolute top-1/2 -translate-y-1/2 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80 transition-colors duration-150 cursor-target';
+
+    const position = projects.findIndex((p) => p.slug === project.slug);
+    const previous = projects[(position - 1 + projects.length) % projects.length];
+    const next = projects[(position + 1) % projects.length];
 
     return (
-      <div
-        ref={detailRef}
-        className="scroll-mt-8 mt-8 bg-dark-card/70 backdrop-blur-sm border border-dark-border rounded-2xl overflow-hidden"
-      >
-        <div className="min-h-64 lg:min-h-[420px] bg-dark-bg flex items-center justify-center p-4 overflow-hidden">
-          {renderMediaByIndex(selectedProject, selectedMediaIndex, true, 'contain')}
-        </div>
-
-        {getProjectMedia(selectedProject).length > 1 && (
-          <div className="px-6 pt-4 flex flex-wrap gap-2">
-            {getProjectMedia(selectedProject).map((media, index) => (
-              <button
-                key={`${selectedProject.id}-${media.src}-${index}`}
-                onClick={() => setSelectedMediaIndex(index)}
-                className={`text-xs uppercase tracking-wide px-3 py-1 border transition-colors duration-200 cursor-target ${
-                  selectedMediaIndex === index
-                    ? 'border-accent text-accent bg-accent/10'
-                    : 'border-dark-border text-gray-300 bg-dark-bg'
-                }`}
+      <>
+        <article className="card rounded-2xl overflow-hidden">
+          <div className="relative bg-dark-bg">
+            {mediaTab === 'sim' && project.sim ? (
+              <Suspense fallback={<div className="h-[340px] lg:h-[460px]" />}>
+                <SimReplay baseUrl={project.sim.baseUrl} title={project.title} />
+              </Suspense>
+            ) : mediaTab === 'model' && project.model ? (
+              <Suspense fallback={<div className="h-72 lg:h-[420px]" />}>
+                <ModelViewer
+                  url={project.model.url}
+                  format={project.model.format}
+                  color={project.model.color}
+                  caption={project.model.caption}
+                  title={project.title}
+                />
+              </Suspense>
+            ) : isVideo ? (
+              <video
+                key={project.videoUrl}
+                src={project.videoUrl}
+                autoPlay
+                muted
+                loop
+                controls
+                playsInline
+                className="block h-80 lg:h-[520px] w-full object-contain bg-black"
               >
-                {media.type === 'video' ? `Video ${index + 1}` : `Image ${index + 1}`}
-              </button>
-            ))}
-          </div>
-        )}
+                <CaptionTrack project={project} />
+              </video>
+            ) : (
+              <ProjectImage project={project} src={images[slide] ?? project.image} whole className="h-80 lg:h-[520px]" />
+            )}
 
-        <div className="p-6 lg:p-8">
-          <div className="flex flex-wrap items-center gap-3 mb-4">
-            <button
-              onClick={() => {
-                setSelectedMediaIndex(0);
-                if (mode === 'all-projects') {
-                  setProjectsView('all');
-                } else {
-                  // The default page has no "all" view; go to the All Projects page instead.
-                  window.location.hash = 'all-projects';
-                }
-              }}
-              className="text-sm text-accent hover:text-accent/80 transition-colors duration-200 cursor-target"
-            >
-              Back to All Projects
-            </button>
-            {mode !== 'all-projects' && (
+            {typeof mediaTab === 'number' && slideCount > 1 && (
               <>
-                <span className="text-dark-border">|</span>
                 <button
-                  onClick={() => {
-                    setProjectsView('featured');
-                    setSelectedMediaIndex(0);
-                    window.requestAnimationFrame(() => {
-                      document.getElementById('projects')?.scrollIntoView({ block: 'start' });
-                    });
-                  }}
-                  className="text-sm text-accent hover:text-accent/80 transition-colors duration-200 cursor-target"
+                  type="button"
+                  onClick={() => goTo(slide - 1)}
+                  className={`${arrowClass} left-3`}
+                  aria-label="Previous photo or video"
                 >
-                  Back to Featured
+                  <FaChevronLeft className="h-4 w-4" aria-hidden="true" />
                 </button>
+                <button
+                  type="button"
+                  onClick={() => goTo(slide + 1)}
+                  className={`${arrowClass} right-3`}
+                  aria-label="Next photo or video"
+                >
+                  <FaChevronRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 flex gap-2">
+                  {Array.from({ length: slideCount }, (_, index) => (
+                    <button
+                      key={index}
+                      type="button"
+                      onClick={() => goTo(index)}
+                      aria-label={project.videoUrl && index === images.length ? 'Show video' : `Show photo ${index + 1}`}
+                      aria-current={slide === index}
+                      className={`h-2 rounded-full transition-all duration-150 cursor-target ${
+                        slide === index ? 'w-5 bg-white' : 'w-2 bg-white/50 hover:bg-white/80'
+                      }`}
+                    />
+                  ))}
+                </div>
               </>
             )}
           </div>
 
-          <h3 className="text-2xl lg:text-3xl font-bold text-white mb-4">{selectedProject.title}</h3>
-          <div className="mb-6">
-            <p className="text-xs font-semibold uppercase tracking-[0.25em] text-accent mb-3">
-              Overview
-            </p>
-            <p className="text-gray-300 text-base leading-relaxed">{selectedProject.description}</p>
-          </div>
-
-          {selectedProject.highlights && selectedProject.highlights.length > 0 && (
-            <div className="mb-6">
-              <p className="text-xs font-semibold uppercase tracking-[0.25em] text-accent mb-3">
-                What I Built
-              </p>
-              <ul className="space-y-2">
-                {selectedProject.highlights.map((highlight) => (
-                  <li key={highlight} className="text-gray-300 text-sm lg:text-base leading-relaxed flex items-start">
-                    <span className="text-accent mr-2 mt-[2px]">•</span>
-                    <span>{highlight}</span>
-                  </li>
-                ))}
-              </ul>
+          {tabs.length > 1 && (
+            <div className="px-6 pt-4 flex flex-wrap gap-2" role="tablist" aria-label="Project media">
+              {tabs.map((tab) => {
+                const selected =
+                  typeof tab.key === 'number' ? typeof mediaTab === 'number' : tab.key === mediaTab;
+                return (
+                  <button
+                    key={String(tab.key)}
+                    role="tab"
+                    aria-selected={selected}
+                    onClick={() => setMediaTab(tab.key)}
+                    className={`rounded-lg px-3.5 py-2 text-sm font-medium transition-colors duration-150 cursor-target ${
+                      selected ? 'bg-dark-elevated text-ink' : 'text-muted hover:text-ink'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
             </div>
           )}
 
-          <div className="mb-6">
-            <p className="text-xs font-semibold uppercase tracking-[0.25em] text-accent mb-3">
-              Technologies Used
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {selectedProject.technologies.map((tech) => (
-                <span
-                  key={tech}
-                  className="bg-dark-bg border border-dark-border text-gray-300 px-2 py-1 text-xs font-mono"
-                >
-                  {tech}
-                </span>
-              ))}
+          <div className="p-6 lg:p-8">
+            {project.award && (
+              <p className="award-pill mb-4">
+                <FaTrophy className="h-3 w-3" aria-hidden="true" />
+                {project.award}
+              </p>
+            )}
+            <h1 className="text-display-sm lg:text-display-md font-medium text-ink mb-8">{project.title}</h1>
+            <div className="mb-8">
+              <p className="eyebrow mb-3">Overview</p>
+              <p className="text-body text-base leading-relaxed">{project.description}</p>
             </div>
-          </div>
 
-          <ProjectExternalLinks project={selectedProject} />
-        </div>
-      </div>
+            {project.pipeline && project.pipeline.length > 0 && (
+              <div className="mb-8">
+                <p className="eyebrow mb-3">How It Works</p>
+                <SystemDiagram steps={project.pipeline} />
+              </div>
+            )}
+
+            {project.highlights && project.highlights.length > 0 && (
+              <div className="mb-8">
+                <p className="eyebrow mb-3">What I Built</p>
+                <BulletList
+                  items={project.award ? project.highlights.filter((h) => !h.startsWith('Awarded')) : project.highlights}
+                />
+              </div>
+            )}
+
+            <div className="mb-6">
+              <p className="eyebrow mb-3">Technologies Used</p>
+              <TagList tags={project.technologies} />
+            </div>
+
+            <ProjectExternalLinks project={project} />
+          </div>
+        </article>
+
+        {/* Browse between projects without going back to the list */}
+        <nav className="mt-6 grid grid-cols-2 gap-4" aria-label="More projects">
+          {[
+            { label: 'Previous', project: previous, align: 'text-left', arrow: 'M15 19l-7-7 7-7' },
+            { label: 'Next', project: next, align: 'text-right', arrow: 'M9 5l7 7-7 7' }
+          ].map((item) => (
+            <a
+              key={item.label}
+              href={projectHref(item.project)}
+              className={`group card card-hover p-5 lg:p-6 cursor-target ${item.align}`}
+            >
+              <span className={`eyebrow flex items-center gap-1 ${item.label === 'Next' ? 'justify-end' : ''}`}>
+                {item.label === 'Previous' && (
+                  <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={item.arrow} />
+                  </svg>
+                )}
+                {item.label} project
+                {item.label === 'Next' && (
+                  <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={item.arrow} />
+                  </svg>
+                )}
+              </span>
+              <span className="mt-2 block text-sm lg:text-base font-medium text-ink group-hover:text-accent transition-colors duration-150">
+                {item.project.title.split(' - ')[0]}
+              </span>
+            </a>
+          ))}
+        </nav>
+      </>
     );
   };
 
+  if (mode === 'detail' && selectedProject) {
+    return <div className="mx-auto max-w-6xl px-4 lg:px-8 py-8 lg:py-12">{renderProjectDetail(selectedProject)}</div>;
+  }
+
+  if (mode === 'all-projects') {
+    return (
+      <div className="mx-auto max-w-6xl px-4 lg:px-8 py-8 lg:py-12">
+        <a
+          href="#projects"
+          className="text-link inline-flex items-center gap-1 text-sm cursor-target"
+        >
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+          </svg>
+          Back to home
+        </a>
+        <SectionHeading id="all-projects" as="h1" className="mt-6">All projects</SectionHeading>
+        {renderProjectTiles()}
+      </div>
+    );
+  }
+
   return (
     <div className="p-4 lg:p-8 pt-16 lg:pt-8 mt-16">
-      {mode === 'all-projects' ? (
-        <>
-          <div id="all-projects" className="mb-12 border-b border-dark-border pb-4">
-            <h1 className="text-2xl lg:text-3xl font-bold text-white mb-2 tracking-tight">ALL PROJECTS</h1>
-            <div className="w-20 h-1 bg-accent"></div>
-          </div>
-
-          {projectsView === 'all' && renderProjectTiles()}
-          {projectsView === 'detail' && renderProjectDetail()}
-        </>
-      ) : (
-        <>
-          <section className="mb-12 max-w-4xl">
-            <p className="text-sm font-semibold uppercase tracking-[0.3em] text-accent mb-3">
-              Bhavya Kurseja
-            </p>
-            <h1 className="text-4xl lg:text-5xl font-bold text-white mb-5 leading-tight">
-              Mechatronics student building robotics and embedded systems.
+      <section className="mb-24 max-w-4xl xl:max-w-6xl">
+        <div className="xl:flex xl:items-center xl:gap-4">
+          <div className="max-w-4xl xl:flex-1">
+            <p className="eyebrow mb-4">Bhavya Kurseja</p>
+            <h1 className="text-4xl leading-[1.1] tracking-[-0.02em] lg:text-display-lg font-medium text-ink mb-6">
+              Mechatronics student building robot perception and embedded systems.
             </h1>
-            <p className="text-lg leading-8 text-gray-300 max-w-3xl">
+            <p className="text-lg leading-8 text-body max-w-3xl">
               I build across firmware, hardware, and software, with projects focused on real devices,
               controls, sensing, and practical hardware-software integration.
             </p>
 
-            <div className="mt-6 grid grid-cols-2 lg:grid-cols-4 gap-3">
-              {focusTiles.map((tile) => (
-                <div
-                  key={tile.title}
-                  className="focus-tile-hover group bg-dark-card/70 backdrop-blur-sm border border-dark-border p-4"
-                >
-                  <p className="text-sm font-semibold text-white transition-colors duration-300 group-hover:text-blue-100">
-                    {tile.title}
-                  </p>
-                  <p className="text-xs leading-5 text-gray-400 mt-2 transition-colors duration-300 group-hover:text-gray-300">
-                    {tile.detail}
-                  </p>
-                </div>
-              ))}
+            {/* Phones have no sidebar, so show availability here. */}
+            <p className="lg:hidden mt-6 inline-flex items-center gap-2 rounded-full border border-dark-border bg-dark-card/80 px-3.5 py-1.5 text-sm text-ink">
+              <span className="h-2 w-2 rounded-full bg-emerald-400" aria-hidden="true" />
+              {NEXT_COOP_TERM ? `Open to ${NEXT_COOP_TERM} co-op` : 'Open to co-op opportunities'}
+            </p>
+          </div>
+
+          {/* Dithered Unitree G1 that turns toward the cursor; wide screens only, where there is room beside the text. */}
+          {isWide && (
+            <Suspense fallback={<div className="shrink-0 w-[340px] h-[400px] -my-12" />}>
+              <DitherHumanoid className="shrink-0 w-[340px] h-[400px] -my-12" />
+            </Suspense>
+          )}
+        </div>
+
+        <div className="mt-10 grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {focusTiles.map((tile) => (
+            <div key={tile.title} className="card card-hover p-5">
+              <p className="text-sm font-medium text-ink">{tile.title}</p>
+              <p className="text-xs leading-5 text-muted mt-2">{tile.detail}</p>
             </div>
-          </section>
+          ))}
+        </div>
+      </section>
 
-          <div id="projects" className="scroll-mt-8 mb-10 border-b border-dark-border pb-4">
-            <h2 className="text-2xl lg:text-3xl font-bold text-white mb-2 tracking-tight">FEATURED PROJECTS</h2>
-            <div className="w-20 h-1 bg-accent"></div>
-          </div>
+      <SectionHeading id="projects" className="mb-2">Featured projects</SectionHeading>
+      {renderFeaturedProjects()}
 
-          {projectsView === 'featured' && renderFeaturedProjects()}
-          {projectsView === 'detail' && renderProjectDetail()}
+      <SectionHeading id="experience" className="mt-24">Experience</SectionHeading>
 
-          <div id="experience" className="scroll-mt-8 mt-16 border-b border-dark-border pb-4">
-            <h2 className="text-2xl lg:text-3xl font-bold text-white mb-2 tracking-tight">EXPERIENCE</h2>
-            <div className="w-20 h-1 bg-accent"></div>
-          </div>
+      <div className="mt-8 relative">
+        <div className="absolute left-3 top-3 bottom-3 hidden md:block w-px bg-dark-border" />
+        <div className="space-y-6">
+          {experiences.map((experience) => (
+            <article key={`${experience.org}-${experience.role}`} className="relative md:pl-10">
+              <div className="absolute left-0 top-7 hidden md:flex h-6 w-6 items-center justify-center rounded-full border border-dark-border bg-dark-bg">
+                <span className="h-2 w-2 rounded-full bg-muted" />
+              </div>
 
-          <div className="mt-8 relative">
-            <div className="absolute left-3 top-3 bottom-3 hidden md:block w-px bg-gradient-to-b from-accent via-dark-border to-dark-border" />
-            <div className="space-y-5">
-            {experiences.map((experience) => (
-              <article key={`${experience.org}-${experience.role}`} className="relative md:pl-10">
-                <div className="absolute left-0 top-6 hidden md:flex h-6 w-6 items-center justify-center rounded-full border border-accent bg-dark-bg">
-                  <span className="h-2.5 w-2.5 rounded-full bg-accent" />
-                </div>
-
-                <div className="bg-dark-card/75 backdrop-blur-sm border border-dark-border p-5 lg:p-6 transition-colors duration-200 hover:border-accent/50">
-                  <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4 mb-4">
+              <div className="card card-hover p-6 lg:p-8">
+                <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4 mb-4">
+                  <div className="flex items-start gap-4">
+                    <img
+                      src={experience.logo}
+                      alt={`${experience.org} logo`}
+                      loading="lazy"
+                      decoding="async"
+                      className="h-12 w-12 lg:h-14 lg:w-14 shrink-0 rounded-lg object-contain bg-white"
+                    />
                     <div>
-                      <p className="text-xs font-semibold uppercase tracking-[0.22em] text-accent mb-2">
-                        {experience.focus}
-                      </p>
-                      <h3 className="text-lg lg:text-xl font-bold text-white">{experience.role}</h3>
-                      <p className="text-gray-300">{experience.org}</p>
-                    </div>
-                    <div className="lg:text-right">
-                      <p className="text-sm font-medium text-gray-300">{experience.date}</p>
-                      <p className="text-sm text-gray-500">{experience.location}</p>
+                      <p className="eyebrow mb-2">{experience.focus}</p>
+                      <h3 className="text-lg lg:text-xl font-medium tracking-tight text-ink">{experience.role}</h3>
+                      <p className="text-body">{experience.org}</p>
                     </div>
                   </div>
-
-                  <div className="flex flex-wrap gap-2 mb-5">
-                    {experience.tags.map((tag) => (
-                      <span
-                        key={`${experience.org}-${tag}`}
-                        className="bg-dark-bg border border-dark-border text-gray-300 px-2 py-1 text-xs font-mono"
-                      >
-                        {tag}
-                      </span>
-                    ))}
+                  <div className="lg:text-right">
+                    <p className="text-sm font-medium text-body">{experience.date}</p>
+                    <p className="text-sm text-muted-soft">{experience.location}</p>
                   </div>
-
-                  <ul className="space-y-2">
-                    {experience.bullets.map((bullet) => (
-                      <li key={bullet} className="text-gray-300 text-sm lg:text-base leading-relaxed flex items-start">
-                        <span className="text-accent mr-2 mt-[2px]">•</span>
-                        <span>{bullet}</span>
-                      </li>
-                    ))}
-                  </ul>
                 </div>
-              </article>
-            ))}
-            </div>
-          </div>
 
-          <div id="skills" className="scroll-mt-8 mt-16 border-b border-dark-border pb-4">
-            <h2 className="text-2xl lg:text-3xl font-bold text-white mb-2 tracking-tight">SKILLS</h2>
-            <div className="w-20 h-1 bg-accent"></div>
-          </div>
+                <TagList tags={experience.tags} className="mb-5" />
+                <BulletList items={experience.bullets} />
 
-          <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-4">
-            {skillGroups.map((group) => (
-              <div
-                key={group.title}
-                className="bg-dark-card/70 backdrop-blur-sm border border-dark-border p-5"
-              >
-                <h3 className="text-sm font-semibold text-accent mb-3 uppercase tracking-wide">
-                  {group.title}
-                </h3>
-                <div className="flex flex-wrap gap-2">
-                  {group.skills.map((skill) => {
-                    const hoverColor = skillHoverColorByName.get(skill) ?? skillHoverColors[0];
+                {experience.showcase && (
+                  <ExperienceShowcase
+                    showcase={experience.showcase}
+                    onExpand={() =>
+                      setLightbox({
+                        type: 'video',
+                        src: experience.showcase!.src,
+                        poster: experience.showcase!.poster,
+                        alt: experience.showcase!.alt
+                      })
+                    }
+                  />
+                )}
 
-                    return (
-                      <span
-                        key={skill}
-                        className="skill-pill-hover inline-block bg-dark-bg border border-dark-border text-gray-300 px-2 py-1 text-xs font-mono"
-                        style={{
-                          '--skill-hover-bg': hoverColor.bg,
-                          '--skill-hover-border': hoverColor.border,
-                          '--skill-hover-text': hoverColor.text,
-                          '--skill-hover-shadow': hoverColor.shadow
-                        } as React.CSSProperties}
-                      >
-                        {skill}
-                      </span>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <section className="mt-16 grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div className="bg-dark-card/70 backdrop-blur-sm border border-dark-border p-6 lg:p-8">
-              <p className="text-xs font-semibold uppercase tracking-[0.25em] text-accent mb-3">
-                Education
-              </p>
-              <h2 className="text-xl lg:text-2xl font-bold text-white">
-                University of Waterloo
-              </h2>
-              <p className="text-gray-300 mt-2">
-                Bachelor of Applied Science in Honours Mechatronics Engineering (Co-op Program)
-              </p>
-              <p className="text-gray-400 text-sm mt-2">
-                Sept 2025 - Present | Waterloo, ON
-              </p>
-            </div>
-
-            <div className="bg-dark-card/70 backdrop-blur-sm border border-dark-border p-6 lg:p-8">
-              <p className="text-xs font-semibold uppercase tracking-[0.25em] text-accent mb-3">
-                Current Focus
-              </p>
-              <ul className="space-y-2">
-                {currentMomentum.map((item) => (
-                  <li key={item} className="text-gray-300 text-sm lg:text-base leading-relaxed flex items-start">
-                    <span className="text-accent mr-2 mt-[2px]">•</span>
-                    <span>{item}</span>
-                  </li>
+                {experience.features?.map((feature) => (
+                  <FeatureCard
+                    key={feature.title}
+                    feature={feature}
+                    onExpand={() => setLightbox({ src: feature.image, alt: feature.alt })}
+                  />
                 ))}
-              </ul>
+              </div>
+            </article>
+          ))}
+        </div>
+      </div>
+
+      {lightbox && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={lightbox.alt}
+          onClick={() => setLightbox(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 cursor-zoom-out"
+        >
+          {lightbox.type === 'video' ? (
+            <video
+              src={lightbox.src}
+              poster={lightbox.poster}
+              autoPlay
+              muted
+              loop
+              controls
+              playsInline
+              onClick={(event) => event.stopPropagation()}
+              className="max-h-[90vh] max-w-full rounded-lg bg-black cursor-auto"
+            />
+          ) : (
+            <img src={lightbox.src} alt={lightbox.alt} className="max-h-[90vh] max-w-full rounded-lg object-contain" />
+          )}
+          <button
+            type="button"
+            onClick={() => setLightbox(null)}
+            className="absolute top-4 right-4 flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-xl text-white hover:bg-black/80 cursor-target"
+            aria-label="Close photo"
+          >
+            ×
+          </button>
+        </div>
+      )}
+
+      <SectionHeading id="skills" className="mt-24">Skills</SectionHeading>
+
+      <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-4">
+        {skillGroups.map((group, index) => (
+          <div
+            key={group.title}
+            className={`card card-hover p-6 ${
+              skillGroups.length % 2 === 1 && index === skillGroups.length - 1 ? 'md:col-span-2' : ''
+            }`}
+          >
+            <h3 className="eyebrow mb-4">{group.title}</h3>
+            <TagList tags={group.skills} />
+          </div>
+        ))}
+      </div>
+
+      <section className="card mt-24 p-6 lg:p-8 flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+        <div>
+          <p className="eyebrow mb-3">Education</p>
+          <h2 className="text-xl lg:text-2xl font-medium tracking-tight text-ink">University of Waterloo</h2>
+          <p className="text-body mt-2">
+            Bachelor of Applied Science in Honours Mechatronics Engineering (Co-op Program)
+          </p>
+        </div>
+        <p className="text-muted text-sm md:text-right shrink-0">
+          Sept 2025 - Present
+          <br className="hidden md:block" />
+          <span className="md:hidden"> | </span>
+          Waterloo, ON
+        </p>
+      </section>
+
+      {/* Contact card: dark surface with a faint accent wash */}
+      <section id="contact" className="scroll-mt-8 mt-24 pb-4">
+        <div className="card border-accent/25 bg-gradient-to-br from-accent/[0.08] via-dark-card/80 to-dark-card/80 p-8 lg:p-12">
+          <div className="grid grid-cols-1 lg:grid-cols-[1.05fr_0.95fr] gap-8 lg:items-center">
+            <div>
+              <p className="eyebrow mb-3">Contact</p>
+              <h2 className="text-display-sm lg:text-display-md font-medium text-ink mb-4">Let&apos;s build real systems.</h2>
+              <p className="text-lg leading-8 text-body">
+                I&apos;m open to co-op opportunities in embedded robotics, computer vision, and
+                hardware-software integration.
+              </p>
             </div>
-          </section>
 
-          <section id="contact" className="scroll-mt-8 mt-16 pb-4">
-            <div className="relative overflow-hidden border border-accent/35 bg-dark-card/85 p-6 lg:p-8 shadow-[0_0_40px_rgba(59,130,246,0.12)]">
-              <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-accent to-transparent" />
-              <div className="grid grid-cols-1 lg:grid-cols-[1.05fr_0.95fr] gap-8 lg:items-center">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.25em] text-accent mb-3">
-                    Contact
-                  </p>
-                  <h2 className="text-3xl lg:text-4xl font-bold text-white mb-4 tracking-tight">
-                    Let&apos;s build real systems.
-                  </h2>
-                  <p className="text-lg leading-8 text-gray-300">
-                    I&apos;m looking for embedded robotics, computer vision, and hardware-software
-                    integration opportunities.
-                  </p>
+            <div>
+              <a
+                href={emailHref}
+                className="btn-primary mb-3 h-11 w-full cursor-target"
+              >
+                <FaEnvelope className="w-4 h-4" />
+                Email me
+              </a>
+              <p className="mb-4 text-center text-xs text-muted-soft font-mono select-all">{EMAIL}</p>
 
-                  <div className="mt-5 flex flex-wrap gap-2">
-                    {focusTiles.map((tile) => (
-                      <span
-                        key={`contact-${tile.title}`}
-                        className="border border-dark-border bg-dark-bg/70 px-3 py-1.5 text-xs font-semibold text-gray-300"
-                      >
-                        {tile.title}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="border border-dark-border bg-dark-bg/80 p-4 lg:p-5">
-                  <div className="mb-4 border-b border-dark-border pb-3">
-                    <p className="text-xs uppercase tracking-[0.2em] text-gray-500">Message</p>
-                    <p className="mt-2 text-sm text-gray-300">
-                      Have an embedded robotics, firmware, or computer vision opportunity?
-                    </p>
-                  </div>
-
+              <div className="grid grid-cols-2 gap-2">
+                {contactLinks.map((link) => (
                   <a
-                    href={emailHref}
-                    className="group mb-3 inline-flex w-full items-center justify-center gap-2 bg-accent px-4 py-3 text-sm font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-accent/85 hover:shadow-lg hover:shadow-accent/25 cursor-target"
+                    key={link.label}
+                    href={link.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn-secondary h-11 cursor-target"
                   >
-                    <FaEnvelope className="w-4 h-4" />
-                    Email Me
+                    {link.icon}
+                    <span>{link.label}</span>
                   </a>
-
-                  <div className="grid grid-cols-2 gap-2">
-                    {contactLinks.map((link) => (
-                      <a
-                        key={link.label}
-                        href={link.href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="group inline-flex items-center justify-center gap-2 border border-dark-border bg-dark-card/80 px-4 py-3 text-sm font-semibold text-gray-300 transition-all duration-200 hover:border-accent hover:bg-accent/15 hover:text-white cursor-target"
-                      >
-                        <span className="text-gray-500 transition-colors duration-200 group-hover:text-accent">
-                          {link.icon}
-                        </span>
-                        <span className="hidden sm:inline">{link.label}</span>
-                      </a>
-                    ))}
-                  </div>
-                </div>
+                ))}
               </div>
             </div>
-          </section>
-        </>
-      )}
+          </div>
+        </div>
+      </section>
     </div>
   );
 };
