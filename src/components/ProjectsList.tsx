@@ -115,9 +115,9 @@ const ProjectsList: React.FC<ProjectsListProps> = ({ mode = 'default' }) => {
       date: 'Jan 2026 - Present',
       location: 'Waterloo, ON',
       focus: 'Robotics Perception / Embedded Systems',
-      tags: ['ROS2', 'VSLAM', 'Intel RealSense D435i', 'RGB-D', 'IMU', 'IR Sensors', 'STM32', 'C/C++', 'STM32 HAL', 'USART2'],
+      tags: ['ROS2', 'VSLAM', 'Intel RealSense D455', 'RGB-D', 'IMU', 'IR Sensors', 'STM32', 'C/C++', 'STM32 HAL', 'USART2'],
       bullets: [
-        'Implementing VSLAM with an Intel RealSense D435i using ROS2, utilizing RGB-D and IMU data streams for localization and 3D map generation.',
+        'Implementing VSLAM with an Intel RealSense D455 using ROS2, utilizing RGB-D and IMU data streams for localization and 3D map generation.',
         'Integrating camera and IR sensor fusion pipelines to enhance obstacle detection, navigation accuracy, and robustness in complex environments.',
         'Developed embedded firmware on STM32 microcontrollers, implementing HAL-based USART2 communication in C/C++ for reliable inter-device data exchange and robotic subsystem coordination.'
       ]
